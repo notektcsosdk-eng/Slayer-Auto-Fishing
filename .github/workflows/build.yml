@@ -15,19 +15,6 @@ jobs:
       - name: Download project
         uses: actions/checkout@v4
 
-      - name: Extract ZIP
-        run: unzip -o Slayer_Auto_Fishing_Source.zip
-
-      - name: Fix accessibility config
-        run: |
-          sed -i 's#android:description="[^"]*"#android:description="@string/accessibility_service_description"#' slayer_auto_fishing/app/src/main/res/xml/accessibility_service_config.xml
-          mkdir -p slayer_auto_fishing/app/src/main/res/values
-          cat > slayer_auto_fishing/app/src/main/res/values/accessibility_service_description.xml <<'EOF'
-          <resources>
-              <string name="accessibility_service_description">Allows Slayer Auto Fishing to hold and release touch input when you enable it.</string>
-          </resources>
-          EOF
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -40,12 +27,10 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
-        run: |
-          cd slayer_auto_fishing
-          gradle assembleDebug
+        run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Slayer-Auto-Fishing-APK
-          path: slayer_auto_fishing/app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
