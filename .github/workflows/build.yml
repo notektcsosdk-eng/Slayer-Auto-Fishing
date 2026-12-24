@@ -15,8 +15,15 @@ jobs:
       - name: Download project
         uses: actions/checkout@v4
 
-      - name: Extract ZIP
-        run: unzip -o Slayer_Auto_Fishing_Source.zip
+      -       - name: Create accessibility description
+        run: |
+          mkdir -p slayer_auto_fishing/app/src/main/res/values
+          cat > slayer_auto_fishing/app/src/main/res/values/accessibility_service_description.xml <<'EOF'
+          <resources>
+              <string name="accessibility_service_description">Allows Slayer Auto Fishing to hold and release touch input when you enable it.</string>
+          </resources>
+          EOF
+    
 
       - name: Fix accessibility description
         run: |
