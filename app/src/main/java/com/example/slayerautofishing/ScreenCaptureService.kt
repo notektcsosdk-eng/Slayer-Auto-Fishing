@@ -1,6 +1,7 @@
 
 package com.example.slayerautofishing
 
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -23,17 +24,24 @@ class ScreenCaptureService : Service() {
         flags: Int,
         startId: Int
     ): Int {
-        val resultCode = intent?.getIntExtra("resultCode", 0) ?: 0
-        val data = intent?.getParcelableExtra<Intent>("data")
 
-        if (resultCode != RESULT_OK || data == null) {
+        val resultCode = intent?.getIntExtra("resultCode", 0) ?: 0
+
+        val data = if (Build.VERSION.SDK_INT >= 33) {
+            intent?.getParcelableExtra("data", Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent?.getParcelableExtra<Intent>("data")
+        }
+
+        if (resultCode != Activity.RESULT_OK || data == null) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        createNotification()
-
         try {
+            createNotification()
+
             val manager = getSystemService(
                 MEDIA_PROJECTION_SERVICE
             ) as MediaProjectionManager
