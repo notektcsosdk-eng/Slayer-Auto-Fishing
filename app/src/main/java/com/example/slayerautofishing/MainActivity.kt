@@ -1,7 +1,10 @@
+
 package com.example.slayerautofishing
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -25,15 +28,15 @@ class MainActivity : Activity() {
         }
 
         val status = TextView(this).apply {
-            text = "สถานะ: ยังไม่เริ่ม"
+            text = "สถานะ: กรุณาเปิดสิทธิ์ควบคุมหน้าจอ"
             textSize = 18f
             gravity = Gravity.CENTER
         }
 
         val button = Button(this).apply {
-            text = "เริ่มตกปลาอัตโนมัติ"
+            text = "เปิดสิทธิ์ควบคุมหน้าจอ"
             setOnClickListener {
-                status.text = "สถานะ: ยังไม่ได้เปิดสิทธิ์ควบคุมหน้าจอ"
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
         }
 
