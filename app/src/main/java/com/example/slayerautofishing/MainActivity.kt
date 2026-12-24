@@ -3,7 +3,9 @@ package com.example.slayerautofishing
 
 import android.app.Activity
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -14,6 +16,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
+    private val captureRequestCode = 1001
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,26 +39,39 @@ class MainActivity : Activity() {
             setPadding(0, 32, 0, 32)
         }
 
-        val button = Button(this).apply {
+        val accessibilityButton = Button(this).apply {
             text = "เปิดการช่วยเหลือพิเศษ"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
         }
 
+        val captureButton = Button(this).apply {
+            text = "อนุญาตจับภาพหน้าจอ"
+            setOnClickListener {
+                val manager = getSystemService(
+                    Context.MEDIA_PROJECTION_SERVICE
+                ) as MediaProjectionManager
+
+                startActivityForResult(
+                    manager.createScreenCaptureIntent(),
+                    captureRequestCode
+                )
+            }
+        }
+
         layout.addView(title)
         layout.addView(status)
-        layout.addView(button)
-        setContentView(layout)
+        layout.addView(accessibilityButton)
+        layout.addView(captureButton)
 
+        setContentView(layout)
         updateStatus()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::status.isInitialized) {
-            updateStatus()
-        }
+        if (::status.isInitialized) updateStatus()
     }
 
     private fun updateStatus() {
