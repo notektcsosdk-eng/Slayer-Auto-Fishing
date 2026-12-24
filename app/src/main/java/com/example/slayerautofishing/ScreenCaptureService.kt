@@ -1,19 +1,22 @@
 
 package com.example.slayerautofishing
 
-import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
+import android.util.DisplayMetrics
+import android.view.WindowManager
 
 class ScreenCaptureService : Service() {
+
+    private var mediaProjection: MediaProjection? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -23,6 +26,26 @@ class ScreenCaptureService : Service() {
         startId: Int
     ): Int {
         createNotification()
+
+        val resultCode = intent?.getIntExtra("resultCode", 0) ?: 0
+        val data = intent?.getParcelableExtra<Intent>("data")
+
+        if (resultCode != RESULT_OK || data == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val manager = getSystemService(
+            MEDIA_PROJECTION_SERVICE
+        ) as MediaProjectionManager
+
+        mediaProjection = manager.getMediaProjection(resultCode, data)
+
+        if (mediaProjection == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         return START_NOT_STICKY
     }
 
@@ -35,24 +58,31 @@ class ScreenCaptureService : Service() {
                 "Screen Capture",
                 NotificationManager.IMPORTANCE_LOW
             )
+
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
         }
 
-        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, channelId)
-                .setContentTitle("Slayer Auto Fishing")
-                .setContentText("เตรียมระบบจับภาพหน้าจอ")
-                .setSmallIcon(android.R.drawable.ic_menu_view)
-                .build()
-        } else {
-            Notification.Builder(this)
-                .setContentTitle("Slayer Auto Fishing")
-                .setContentText("เตรียมระบบจับภาพหน้าจอ")
-                .setSmallIcon(android.R.drawable.ic_menu_view)
-                .build()
-        }
+        val notification = Notification.Builder(this, channelId)
+            .setContentTitle("Slayer Auto Fishing")
+            .setContentText("กำลังเตรียมระบบจับภาพหน้าจอ")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .build()
 
-        startForeground(1001, notification)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                1001,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(1001, notification)
+        }
+    }
+
+    override fun onDestroy() {
+        mediaProjection?.stop()
+        mediaProjection = null
+        super.onDestroy()
     }
 }
