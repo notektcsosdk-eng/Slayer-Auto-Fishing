@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -42,7 +43,9 @@ class MainActivity : Activity() {
         val accessibilityButton = Button(this).apply {
             text = "เปิดการช่วยเหลือพิเศษ"
             setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                startActivity(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                )
             }
         }
 
@@ -69,9 +72,41 @@ class MainActivity : Activity() {
         updateStatus()
     }
 
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == captureRequestCode) {
+            if (resultCode == RESULT_OK && data != null) {
+                val serviceIntent = Intent(
+                    this,
+                    ScreenCaptureService::class.java
+                ).apply {
+                    putExtra("resultCode", resultCode)
+                    putExtra("data", data)
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent)
+                } else {
+                    startService(serviceIntent)
+                }
+
+                status.text = "ได้รับอนุญาตจับภาพหน้าจอแล้ว"
+            } else {
+                status.text = "ยังไม่ได้อนุญาตจับภาพหน้าจอ"
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        if (::status.isInitialized) updateStatus()
+        if (::status.isInitialized) {
+            updateStatus()
+        }
     }
 
     private fun updateStatus() {
@@ -86,7 +121,10 @@ class MainActivity : Activity() {
         ).orEmpty()
 
         val enabled = enabledServices.split(':').any {
-            it.equals(component.flattenToString(), ignoreCase = true)
+            it.equals(
+                component.flattenToString(),
+                ignoreCase = true
+            )
         }
 
         status.text = if (enabled) {
