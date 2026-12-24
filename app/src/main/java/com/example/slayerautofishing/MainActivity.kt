@@ -2,8 +2,9 @@
 package com.example.slayerautofishing
 
 import android.app.Activity
-import android.os.Bundle
+import android.content.ComponentName
 import android.content.Intent
+import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
@@ -11,6 +12,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
+
+    private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,14 +30,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        val status = TextView(this).apply {
-            text = "สถานะ: กรุณาเปิดสิทธิ์ควบคุมหน้าจอ"
+        status = TextView(this).apply {
             textSize = 18f
             gravity = Gravity.CENTER
+            setPadding(0, 32, 0, 32)
         }
 
         val button = Button(this).apply {
-            text = "เปิดสิทธิ์ควบคุมหน้าจอ"
+            text = "เปิดการช่วยเหลือพิเศษ"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
@@ -43,7 +46,37 @@ class MainActivity : Activity() {
         layout.addView(title)
         layout.addView(status)
         layout.addView(button)
-
         setContentView(layout)
+
+        updateStatus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::status.isInitialized) {
+            updateStatus()
+        }
+    }
+
+    private fun updateStatus() {
+        val component = ComponentName(
+            this,
+            FishingAccessibilityService::class.java
+        )
+
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+
+        val enabled = enabledServices.split(':').any {
+            it.equals(component.flattenToString(), ignoreCase = true)
+        }
+
+        status.text = if (enabled) {
+            "สถานะ: เปิดสิทธิ์การช่วยเหลือพิเศษแล้ว"
+        } else {
+            "สถานะ: ยังไม่ได้เปิดสิทธิ์การช่วยเหลือพิเศษ"
+        }
     }
 }
