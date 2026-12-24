@@ -4,7 +4,8 @@ name: Build Slayer Auto Fishing APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
@@ -16,6 +17,10 @@ jobs:
 
       - name: Extract ZIP
         run: unzip -o Slayer_Auto_Fishing_Source.zip
+
+      - name: Fix accessibility description
+        run: |
+          sed -i 's#android:description="Allows Slayer Auto Fishing to hold and release touch input when you enable it."#android:description="@string/accessibility_service_description"#' slayer_auto_fishing/app/src/main/res/xml/accessibility_service_config.xml
 
       - name: Set up Java
         uses: actions/setup-java@v4
