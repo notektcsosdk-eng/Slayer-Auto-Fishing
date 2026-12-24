@@ -11,8 +11,6 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
-import android.util.DisplayMetrics
-import android.view.WindowManager
 
 class ScreenCaptureService : Service() {
 
@@ -25,8 +23,6 @@ class ScreenCaptureService : Service() {
         flags: Int,
         startId: Int
     ): Int {
-        createNotification()
-
         val resultCode = intent?.getIntExtra("resultCode", 0) ?: 0
         val data = intent?.getParcelableExtra<Intent>("data")
 
@@ -35,13 +31,24 @@ class ScreenCaptureService : Service() {
             return START_NOT_STICKY
         }
 
-        val manager = getSystemService(
-            MEDIA_PROJECTION_SERVICE
-        ) as MediaProjectionManager
+        createNotification()
 
-        mediaProjection = manager.getMediaProjection(resultCode, data)
+        try {
+            val manager = getSystemService(
+                MEDIA_PROJECTION_SERVICE
+            ) as MediaProjectionManager
 
-        if (mediaProjection == null) {
+            mediaProjection = manager.getMediaProjection(
+                resultCode,
+                data
+            )
+
+            if (mediaProjection == null) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+
+        } catch (e: Exception) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -65,7 +72,7 @@ class ScreenCaptureService : Service() {
 
         val notification = Notification.Builder(this, channelId)
             .setContentTitle("Slayer Auto Fishing")
-            .setContentText("กำลังเตรียมระบบจับภาพหน้าจอ")
+            .setContentText("เตรียมระบบจับภาพหน้าจอ")
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .build()
 
