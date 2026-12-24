@@ -15,7 +15,10 @@ jobs:
       - name: Download project
         uses: actions/checkout@v4
 
-      -       -       - name: Fix accessibility config
+      - name: Extract ZIP
+        run: unzip -o Slayer_Auto_Fishing_Source.zip
+
+      - name: Fix accessibility config
         run: |
           sed -i 's#android:description="[^"]*"#android:description="@string/accessibility_service_description"#' slayer_auto_fishing/app/src/main/res/xml/accessibility_service_config.xml
           mkdir -p slayer_auto_fishing/app/src/main/res/values
@@ -24,18 +27,6 @@ jobs:
               <string name="accessibility_service_description">Allows Slayer Auto Fishing to hold and release touch input when you enable it.</string>
           </resources>
           EOF
-        run: |
-          mkdir -p slayer_auto_fishing/app/src/main/res/values
-          cat > slayer_auto_fishing/app/src/main/res/values/accessibility_service_description.xml <<'EOF'
-          <resources>
-              <string name="accessibility_service_description">Allows Slayer Auto Fishing to hold and release touch input when you enable it.</string>
-          </resources>
-          EOF
-    
-
-      - name: Fix accessibility description
-        run: |
-          sed -i 's#android:description="Allows Slayer Auto Fishing to hold and release touch input when you enable it."#android:description="@string/accessibility_service_description"#' slayer_auto_fishing/app/src/main/res/xml/accessibility_service_config.xml
 
       - name: Set up Java
         uses: actions/setup-java@v4
