@@ -15,7 +15,15 @@ jobs:
       - name: Download project
         uses: actions/checkout@v4
 
-      -       - name: Create accessibility description
+      -       -       - name: Fix accessibility config
+        run: |
+          sed -i 's#android:description="[^"]*"#android:description="@string/accessibility_service_description"#' slayer_auto_fishing/app/src/main/res/xml/accessibility_service_config.xml
+          mkdir -p slayer_auto_fishing/app/src/main/res/values
+          cat > slayer_auto_fishing/app/src/main/res/values/accessibility_service_description.xml <<'EOF'
+          <resources>
+              <string name="accessibility_service_description">Allows Slayer Auto Fishing to hold and release touch input when you enable it.</string>
+          </resources>
+          EOF
         run: |
           mkdir -p slayer_auto_fishing/app/src/main/res/values
           cat > slayer_auto_fishing/app/src/main/res/values/accessibility_service_description.xml <<'EOF'
