@@ -26,13 +26,8 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Check project files
-        run: |
-          echo "Checking Android project files"
-          find app/src/main -type f
-
-      - name: Build APK with detailed errors
-        run: gradle assembleDebug --stacktrace --info
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace
 
       - name: Upload APK
         if: success()
