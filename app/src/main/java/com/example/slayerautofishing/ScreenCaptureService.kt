@@ -342,154 +342,140 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    private fun measureRingEdges(
-        blueMask: BooleanArray,
-        yellowMask: BooleanArray,
-        width: Int,
-        height: Int,
-        step: Int,
-        blue: CircleResult,
-        yellow: CircleResult
-    ): RingEdgeResult {
+    
+private fun measureRingEdges(
+    blueMask: BooleanArray,
+    yellowMask: BooleanArray,
+    width: Int,
+    height: Int,
+    step: Int,
+    blue: CircleResult,
+    yellow: CircleResult
+): RingEdgeResult {
 
-        if (!blue.found || !yellow.found) {
-            return RingEdgeResult(0f, 0f, 0f, 0, false)
-        }
-
-        // ใช้จุดกึ่งกลางของวงทั้งสองเป็นจุดเริ่มวัด
-        val centerX = (blue.centerX + yellow.centerX) / 2f
-        val centerY = (blue.centerY + yellow.centerY) / 2f
-
-        val blueInnerValues = mutableListOf<Float>()
-        val yellowOuterValues = mutableListOf<Float>()
-
-        val screenWidth = width * step
-        val screenHeight = height * step
-        val maxRadius = min(screenWidth, screenHeight) / 2f
-
-        for (angle in 0 until 360) {
-            val radians = Math.toRadians(angle.toDouble())
-            val dx = cos(radians).toFloat()
-            val dy = sin(radians).toFloat()
-
-            var radius = 8f
-
-            var blueStart = -1f
-            var blueLength = 0
-            var yellowEnd = -1f
-            var yellowLength = 0
-
-            var foundBlue = false
-            var foundYellow = false
-
-            while (radius <= maxRadius) {
-                val px = centerX + dx * radius
-                val py = centerY + dy * radius
-
-                val gx = (px / step).toInt()
-                val gy = (py / step).toInt()
-
-                if (gx !in 0 until width ||
-                    gy !in 0 until height) {
-                    radius += step.toFloat()
-                    continue
-                }
-
-                val index = gy * width + gx
-
-                if (!foundBlue) {
-                    if (blueMask[index]) {
-                        if (blueLength == 0) {
-                            blueStart = radius
-                        }
-                        blueLength++
-                    } else {
-                        if (blueLength >= 2) {
-                            blueInnerValues.add(blueStart)
-                            foundBlue = true
-                        }
-                        blueLength = 0
-                    }
-                }
-
-                if (!foundYellow) {
-                    if (yellowMask[index]) {
-                        yellowLength++
-                        yellowEnd = radius
-                    } else {
-                        if (yellowLength >= 2) {
-                            yellowOuterValues.add(yellowEnd)
-                            foundYellow = true
-                        }
-                        yellowLength = 0
-                    }
-                }
-
-                radius += step.toFloat()
-            }
-
-            if (!foundBlue && blueLength >= 2) {
-                blueInnerValues.add(blueStart)
-            }
-
-            if (!foundYellow && yellowLength >= 2) {
-                yellowOuterValues.add(yellowEnd)
-            }
-        }
-
-        fun median(values: List<Float>): Float {
-            if (values.isEmpty()) return 0f
-            val sorted = values.sorted()
-            return sorted[sorted.size / 2]
-        }
-
-        val blueInner = median(blueInnerValues)
-        val yellowOuter = median(yellowOuterValues)
-
-        val matchedRays = min(
-            blueInnerValues.size,
-            yellowOuterValues.size
-        )
-
-        val rawConfidence = matchedRays * 100 / 360
-
-        // ตรวจลำดับขนาด: วงเหลืองต้องอยู่ด้านในวงฟ้า
-        val correctOrder =
-            blueInner > 0f &&
-            yellowOuter > 0f &&
-            yellowOuter < blueInner
-
-        // ถ้าศูนย์กลางสองวงห่างกันมาก ไม่ยอมรับผลวัด
-        val centerDistance = sqrt(
-            (blue.centerX - yellow.centerX) *
-            (blue.centerX - yellow.centerX) +
-            (blue.centerY - yellow.centerY) *
-            (blue.centerY - yellow.centerY)
-        )
-
-        val centersClose =
-            centerDistance < max(24f, blue.radius * 0.25f)
-
-        val valid =
-            blueInnerValues.size >= 30 &&
-            yellowOuterValues.size >= 30 &&
-            correctOrder &&
-            centersClose
-
-        val confidence = if (valid) {
-            rawConfidence
-        } else {
-            0
-        }
-
-        return RingEdgeResult(
-            blueInnerRadius = blueInner,
-            yellowOuterRadius = yellowOuter,
-            gap = if (valid) blueInner - yellowOuter else 0f,
-            confidence = confidence,
-            valid = valid
-        )
+    if (!blue.found || !yellow.found) {
+        return RingEdgeResult(0f, 0f, 0f, 0, false)
     }
+
+    // ใช้จุดกึ่งกลางวงเหลืองเป็นจุดอ้างอิง
+    val centerX = yellow.centerX
+    val centerY = yellow.centerY
+
+    val blueInnerValues = mutableListOf<Float>()
+    val yellowOuterValues = mutableListOf<Float>()
+
+    val screenWidth = width * step
+    val screenHeight = height * step
+    val maxRadius = min(screenWidth, screenHeight) / 2f
+
+    for (angle in 0 until 360) {
+        val radians = Math.toRadians(angle.toDouble())
+        val dx = cos(radians).toFloat()
+        val dy = sin(radians).toFloat()
+
+        var radius = 8f
+
+        var yellowRun = 0
+        var yellowEnd = -1f
+        var yellowFound = false
+
+        var blueRun = 0
+        var blueStart = -1f
+        var blueFound = false
+
+        while (radius <= maxRadius) {
+            val px = centerX + dx * radius
+            val py = centerY + dy * radius
+
+            val gx = (px / step).toInt()
+            val gy = (py / step).toInt()
+
+            if (gx !in 0 until width || gy !in 0 until height) {
+                radius += step.toFloat()
+                continue
+            }
+
+            val index = gy * width + gx
+
+            if (!yellowFound) {
+                if (yellowMask[index]) {
+                    yellowRun++
+                    yellowEnd = radius
+                } else {
+                    if (yellowRun >= 2) {
+                        yellowFound = true
+                    }
+                    yellowRun = 0
+                }
+            } else if (!blueFound) {
+                if (blueMask[index]) {
+                    if (blueRun == 0) {
+                        blueStart = radius
+                    }
+                    blueRun++
+                } else {
+                    if (blueRun >= 2) {
+                        blueFound = true
+                    }
+                    blueRun = 0
+                }
+            }
+
+            if (yellowFound && blueFound) break
+
+            radius += step.toFloat()
+        }
+
+        // ตรวจสอบข้อมูลที่ยังไม่จบเมื่อถึงขอบภาพ
+        if (!yellowFound && yellowRun >= 2) {
+            yellowFound = true
+        }
+
+        if (!blueFound && blueRun >= 2) {
+            blueFound = true
+        }
+
+        // เก็บเฉพาะแนวที่พบทั้งวงเหลืองและวงฟ้าตามลำดับ
+        if (yellowFound && blueFound &&
+            yellowEnd > 0f && blueStart > 0f &&
+            blueStart >= yellowEnd
+        ) {
+            yellowOuterValues.add(yellowEnd)
+            blueInnerValues.add(blueStart)
+        }
+    }
+
+    fun median(values: List<Float>): Float {
+        if (values.isEmpty()) return 0f
+        val sorted = values.sorted()
+        return sorted[sorted.size / 2]
+    }
+
+    val matchedRays = min(
+        blueInnerValues.size,
+        yellowOuterValues.size
+    )
+
+    val blueInner = median(blueInnerValues)
+    val yellowOuter = median(yellowOuterValues)
+
+    val confidence = matchedRays * 100 / 360
+
+    val valid =
+        matchedRays >= 30 &&
+        blueInner > 0f &&
+        yellowOuter > 0f &&
+        blueInner >= yellowOuter
+
+    return RingEdgeResult(
+        blueInnerRadius = blueInner,
+        yellowOuterRadius = yellowOuter,
+        gap = if (valid) blueInner - yellowOuter else 0f,
+        confidence = if (valid) confidence else 0,
+        valid = valid
+    )
+}
+
 
     private fun calculateBlueMotion(
         circle: CircleResult,
