@@ -35,6 +35,8 @@ class ScreenCaptureService : Service() {
     private val channelId = "screen_capture"
     private val notificationId = 1001
 
+    private val predictionTime = 0.25f
+
     private data class CircleResult(
         val found: Boolean,
         val centerX: Float,
@@ -42,6 +44,27 @@ class ScreenCaptureService : Service() {
         val radius: Float,
         val pixels: Int
     )
+
+    private data class MotionResult(
+        val velocityX: Float,
+        val velocityY: Float,
+        val speed: Float,
+        val radiusSpeed: Float,
+        val predictedX: Float,
+        val predictedY: Float,
+        val predictedRadius: Float
+    )
+
+    private var previousBlueX = 0f
+    private var previousBlueY = 0f
+    private var previousBlueTime = 0L
+    private var hasPreviousBlue = false
+
+    private var previousYellowX = 0f
+    private var previousYellowY = 0f
+    private var previousYellowRadius = 0f
+    private var previousYellowTime = 0L
+    private var hasPreviousYellow = false
 
     private val projectionCallback =
         object : MediaProjection.Callback() {
@@ -152,6 +175,7 @@ class ScreenCaptureService : Service() {
 
     private fun analyzeImage(image: Image) {
         val now = SystemClock.elapsedRealtime()
+
         if (now - lastAnalysisTime < 200) return
         lastAnalysisTime = now
 
@@ -223,6 +247,16 @@ class ScreenCaptureService : Service() {
             step
         )
 
+        val blueMotion = calculateBlueMotion(
+            blueCircle,
+            now
+        )
+
+        val yellowMotion = calculateYellowMotion(
+            yellowCircle,
+            now
+        )
+
         val prefs = getSharedPreferences(
             "fishing_detection",
             MODE_PRIVATE
@@ -231,23 +265,41 @@ class ScreenCaptureService : Service() {
         prefs.edit()
             .putInt("blue_count", blueCount)
             .putInt("yellow_count", yellowCount)
+
             .putBoolean("blue_found", blueCircle.found)
             .putBoolean("yellow_found", yellowCircle.found)
+
             .putFloat("blue_center_x", blueCircle.centerX)
             .putFloat("blue_center_y", blueCircle.centerY)
             .putFloat("blue_radius", blueCircle.radius)
+
             .putFloat("yellow_center_x", yellowCircle.centerX)
             .putFloat("yellow_center_y", yellowCircle.centerY)
             .putFloat("yellow_radius", yellowCircle.radius)
+
+            .putFloat("blue_velocity_x", blueMotion.velocityX)
+            .putFloat("blue_velocity_y", blueMotion.velocityY)
+            .putFloat("blue_speed", blueMotion.speed)
+            .putFloat("blue_predicted_x", blueMotion.predictedX)
+            .putFloat("blue_predicted_y", blueMotion.predictedY)
+
+            .putFloat("yellow_velocity_x", yellowMotion.velocityX)
+            .putFloat("yellow_velocity_y", yellowMotion.velocityY)
+            .putFloat("yellow_speed", yellowMotion.speed)
+            .putFloat("yellow_radius_speed", yellowMotion.radiusSpeed)
+            .putFloat("yellow_predicted_x", yellowMotion.predictedX)
+            .putFloat("yellow_predicted_y", yellowMotion.predictedY)
+            .putFloat("yellow_predicted_radius", yellowMotion.predictedRadius)
+
+            .putLong("last_analysis_time", now)
             .apply()
 
         Log.i(
             "FishingDetector",
-            "ฟ้า=${blueCircle.found} " +
-            "กลาง=${blueCircle.centerX},${blueCircle.centerY} " +
-            "รัศมี=${blueCircle.radius} | " +
-            "เหลือง=${yellowCircle.found} " +
-            "กลาง=${yellowCircle.centerX},${yellowCircle.centerY}"
+            "ฟ้า speed=${blueMotion.speed} " +
+            "คาดการณ์=${blueMotion.predictedX},${blueMotion.predictedY} | " +
+            "เหลือง speed=${yellowMotion.speed} " +
+            "ขนาดเปลี่ยน=${yellowMotion.radiusSpeed}"
         )
 
         if (now - lastNotificationTime >= 1000) {
@@ -267,6 +319,92 @@ class ScreenCaptureService : Service() {
 
             updateNotification("$blueText | $yellowText")
         }
+    }
+
+    private fun calculateBlueMotion(
+        circle: CircleResult,
+        now: Long
+    ): MotionResult {
+
+        var vx = 0f
+        var vy = 0f
+
+        if (circle.found && hasPreviousBlue) {
+            val dt = (now - previousBlueTime) / 1000f
+
+            if (dt in 0.03f..1.5f) {
+                vx = (circle.centerX - previousBlueX) / dt
+                vy = (circle.centerY - previousBlueY) / dt
+            }
+        }
+
+        if (circle.found) {
+            previousBlueX = circle.centerX
+            previousBlueY = circle.centerY
+            previousBlueTime = now
+            hasPreviousBlue = true
+        } else {
+            hasPreviousBlue = false
+        }
+
+        val speed = kotlin.math.sqrt(vx * vx + vy * vy)
+
+        return MotionResult(
+            velocityX = vx,
+            velocityY = vy,
+            speed = speed,
+            radiusSpeed = 0f,
+            predictedX = circle.centerX + vx * predictionTime,
+            predictedY = circle.centerY + vy * predictionTime,
+            predictedRadius = circle.radius
+        )
+    }
+
+    private fun calculateYellowMotion(
+        circle: CircleResult,
+        now: Long
+    ): MotionResult {
+
+        var vx = 0f
+        var vy = 0f
+        var radiusSpeed = 0f
+
+        if (circle.found && hasPreviousYellow) {
+            val dt = (now - previousYellowTime) / 1000f
+
+            if (dt in 0.03f..1.5f) {
+                vx = (circle.centerX - previousYellowX) / dt
+                vy = (circle.centerY - previousYellowY) / dt
+                radiusSpeed =
+                    (circle.radius - previousYellowRadius) / dt
+            }
+        }
+
+        if (circle.found) {
+            previousYellowX = circle.centerX
+            previousYellowY = circle.centerY
+            previousYellowRadius = circle.radius
+            previousYellowTime = now
+            hasPreviousYellow = true
+        } else {
+            hasPreviousYellow = false
+        }
+
+        val speed = kotlin.math.sqrt(vx * vx + vy * vy)
+
+        val predictedRadius = (
+            circle.radius + radiusSpeed * predictionTime
+        ).coerceAtLeast(0f)
+
+        return MotionResult(
+            velocityX = vx,
+            velocityY = vy,
+            speed = speed,
+            radiusSpeed = radiusSpeed,
+            predictedX = circle.centerX + vx * predictionTime,
+            predictedY = circle.centerY + vy * predictionTime,
+            predictedRadius = predictedRadius
+        )
     }
 
     private fun findLargestGroup(
