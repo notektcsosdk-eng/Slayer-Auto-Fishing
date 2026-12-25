@@ -104,7 +104,11 @@ class ScreenCaptureService : Service() {
                         try {
                             analyzeImage(image)
                         } catch (e: Exception) {
-                            Log.e("FishingDetector", "อ่านภาพไม่สำเร็จ", e)
+                            Log.e(
+                                "FishingDetector",
+                                "อ่านภาพไม่สำเร็จ",
+                                e
+                            )
                         } finally {
                             image.close()
                         }
@@ -130,7 +134,11 @@ class ScreenCaptureService : Service() {
             }
 
         } catch (e: Exception) {
-            Log.e("FishingDetector", "เริ่มจับภาพไม่สำเร็จ", e)
+            Log.e(
+                "FishingDetector",
+                "เริ่มจับภาพไม่สำเร็จ",
+                e
+            )
             releaseCapture(true)
             stopSelf()
         }
@@ -177,6 +185,15 @@ class ScreenCaptureService : Service() {
                 if (isYellow) yellowCount++
             }
         }
+
+        // ส่งผลตรวจจับไปแสดงในหน้าแอป
+        getSharedPreferences(
+            "fishing_detection",
+            MODE_PRIVATE
+        ).edit()
+            .putInt("blue_count", blueCount)
+            .putInt("yellow_count", yellowCount)
+            .apply()
 
         Log.i(
             "FishingDetector",
@@ -266,7 +283,9 @@ class ScreenCaptureService : Service() {
             if (stopProjection) {
                 currentProjection.stop()
             } else {
-                currentProjection.unregisterCallback(projectionCallback)
+                currentProjection.unregisterCallback(
+                    projectionCallback
+                )
             }
         }
     }
