@@ -4,141 +4,38 @@ package com.example.slayerautofishing
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import android.os.Handler
-import android.os.Looper
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 
 class FishingAccessibilityService : AccessibilityService() {
 
-    private val handler = Handler(Looper.getMainLooper())
+    companion object {
+        var instance: FishingAccessibilityService? = null
+            private set
+    }
 
-    private var isHolding = false
-    private var gesturePending = false
-    private var releaseRequested = false
-    private var currentStroke:
-        GestureDescription.StrokeDescription? = null
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        Log.i("FishingAccessibility", "เชื่อมต่อแล้ว")
+    }
 
-    private var touchX = 0f
-    private var touchY = 0f
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+    }
 
     override fun onInterrupt() {
-        releaseScreen()
+        Log.w("FishingAccessibility", "บริการถูกขัดจังหวะ")
     }
 
-    fun holdScreen(x: Float, y: Float) {
-        if (isHolding || gesturePending) return
-
-        touchX = x
-        touchY = y
-
-        val path = Path().apply {
-            moveTo(x, y)
+    override fun onDestroy() {
+        if (instance === this) {
+            instance = null
         }
-
-        val stroke = GestureDescription.StrokeDescription(
-            path,
-            0,
-            100,
-            true
-        )
-
-        val gesture = GestureDescription.Builder()
-            .addStroke(stroke)
-            .build()
-
-        gesturePending = true
-
-        val accepted = dispatchGesture(
-            gesture,
-            object : GestureResultCallback() {
-                override fun onCompleted(
-                    gestureDescription: GestureDescription?
-                ) {
-                    gesturePending = false
-
-                    if (releaseRequested) {
-                        releaseRequested = false
-                        releaseStroke()
-                    }
-                }
-
-                override fun onCancelled(
-                    gestureDescription: GestureDescription?
-                ) {
-                    resetState()
-                }
-            },
-            null
-        )
-
-        if (accepted) {
-            currentStroke = stroke
-            isHolding = true
-        } else {
-            resetState()
-        }
+        super.onDestroy()
     }
 
-    fun releaseScreen() {
-        if (!isHolding) return
-
-        if (gesturePending) {
-            releaseRequested = true
-            return
-        }
-
-        releaseStroke()
-    }
-
-    private fun releaseStroke() {
-        val stroke = currentStroke ?: run {
-            resetState()
-            return
-        }
-
-        val path = Path().apply {
-            moveTo(touchX, touchY)
-        }
-
-        val continuedStroke = try {
-            stroke.continueStroke(path, 0, 100, false)
-        } catch (e: Exception) {
-            resetState()
-            return
-        }
-
-        val gesture = GestureDescription.Builder()
-            .addStroke(continuedStroke)
-            .build()
-
-        gesturePending = true
-
-        val accepted = dispatchGesture(
-            gesture,
-            object : GestureResultCallback() {
-                override fun onCompleted(
-                    gestureDescription: GestureDescription?
-                ) {
-                    resetState()
-                }
-
-                override fun onCancelled(
-                    gestureDescription: GestureDescription?
-                ) {
-                    resetState()
-                }
-            },
-            null
-        )
-
-        if (!accepted) resetState()
-    }
-
+    // แตะหน้าจอหนึ่งครั้ง
     fun tapScreen(x: Float, y: Float) {
-        if (isHolding || gesturePending) return
-
         val path = Path().apply {
             moveTo(x, y)
         }
@@ -153,19 +50,70 @@ class FishingAccessibilityService : AccessibilityService() {
             )
             .build()
 
-        dispatchGesture(gesture, null, null)
+        dispatchGesture(
+            gesture,
+            object : GestureResultCallback() {
+                override fun onCompleted(
+                    gestureDescription: GestureDescription
+                ) {
+                    Log.i("FishingAccessibility", "แตะสำเร็จ")
+                }
+
+                override fun onCancelled(
+                    gestureDescription: GestureDescription
+                ) {
+                    Log.w("FishingAccessibility", "แตะถูกยกเลิก")
+                }
+            },
+            null
+        )
     }
 
-    private fun resetState() {
-        isHolding = false
-        gesturePending = false
-        releaseRequested = false
-        currentStroke = null
-    }
+    // กดค้างตามระยะเวลาที่กำหนด
+    fun holdScreen(
+        x: Float,
+        y: Float,
+        durationMs: Long
+    ) {
+        val duration = durationMs.coerceIn(100L, 60000L)
 
-    override fun onDestroy() {
-        releaseScreen()
-        handler.removeCallbacksAndMessages(null)
-        super.onDestroy()
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x + 1f, y)
+        }
+
+        val gesture = GestureDescription.Builder()
+            .addStroke(
+                GestureDescription.StrokeDescription(
+                    path,
+                    0,
+                    duration
+                )
+            )
+            .build()
+
+        dispatchGesture(
+            gesture,
+            object : GestureResultCallback() {
+                override fun onCompleted(
+                    gestureDescription: GestureDescription
+                ) {
+                    Log.i(
+                        "FishingAccessibility",
+                        "กดค้างครบ ${duration}ms"
+                    )
+                }
+
+                override fun onCancelled(
+                    gestureDescription: GestureDescription
+                ) {
+                    Log.w(
+                        "FishingAccessibility",
+                        "การกดค้างถูกยกเลิก"
+                    )
+                }
+            },
+            null
+        )
     }
 }
