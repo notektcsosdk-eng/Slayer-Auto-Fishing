@@ -197,7 +197,7 @@ class ScreenCaptureService : Service() {
     private fun analyzeImage(image: Image) {
         val now = SystemClock.elapsedRealtime()
 
-        if (now - lastAnalysisTime < 200) return
+        if (now - lastAnalysisTime < 50) return
         lastAnalysisTime = now
 
         val plane = image.planes[0]
