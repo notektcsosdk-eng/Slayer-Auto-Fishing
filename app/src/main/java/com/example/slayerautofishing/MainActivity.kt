@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -46,16 +47,51 @@ class MainActivity : Activity() {
                 val yellowY = prefs.getFloat("yellow_center_y", 0f)
                 val yellowRadius = prefs.getFloat("yellow_radius", 0f)
 
+                // ความเร็วและตำแหน่งคาดการณ์ของวงกลมสีฟ้า
+                val blueVelocityX = prefs.getFloat("blue_velocity_x", 0f)
+                val blueVelocityY = prefs.getFloat("blue_velocity_y", 0f)
+                val blueSpeed = prefs.getFloat("blue_speed", 0f)
+                val bluePredictedX = prefs.getFloat("blue_predicted_x", 0f)
+                val bluePredictedY = prefs.getFloat("blue_predicted_y", 0f)
+
+                // ความเร็วและตำแหน่งคาดการณ์ของวงกลมสีเหลือง
+                val yellowVelocityX = prefs.getFloat("yellow_velocity_x", 0f)
+                val yellowVelocityY = prefs.getFloat("yellow_velocity_y", 0f)
+                val yellowSpeed = prefs.getFloat("yellow_speed", 0f)
+                val yellowRadiusSpeed = prefs.getFloat("yellow_radius_speed", 0f)
+                val yellowPredictedX = prefs.getFloat("yellow_predicted_x", 0f)
+                val yellowPredictedY = prefs.getFloat("yellow_predicted_y", 0f)
+                val yellowPredictedRadius = prefs.getFloat(
+                    "yellow_predicted_radius", 0f
+                )
+
                 detectionStatus.text =
                     "ผลตรวจจับล่าสุด\n\n" +
+
                     "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}\n" +
                     "จำนวนจุดสี: $blueCount\n" +
                     "ตำแหน่ง X: ${blueX.toInt()}  Y: ${blueY.toInt()}\n" +
                     "รัศมี: ${blueRadius.toInt()} px\n\n" +
+
+                    "ความเร็วแนวนอน: ${blueVelocityX.toInt()} px/s\n" +
+                    "ความเร็วแนวตั้ง: ${blueVelocityY.toInt()} px/s\n" +
+                    "ความเร็วรวม: ${blueSpeed.toInt()} px/s\n" +
+                    "ตำแหน่งคาดการณ์ 0.25 วินาที:\n" +
+                    "X: ${bluePredictedX.toInt()}  Y: ${bluePredictedY.toInt()}\n\n" +
+
                     "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}\n" +
                     "จำนวนจุดสี: $yellowCount\n" +
                     "ตำแหน่ง X: ${yellowX.toInt()}  Y: ${yellowY.toInt()}\n" +
                     "รัศมี: ${yellowRadius.toInt()} px\n\n" +
+
+                    "ความเร็วแนวนอน: ${yellowVelocityX.toInt()} px/s\n" +
+                    "ความเร็วแนวตั้ง: ${yellowVelocityY.toInt()} px/s\n" +
+                    "ความเร็วรวม: ${yellowSpeed.toInt()} px/s\n" +
+                    "ความเร็วการขยายวง: ${yellowRadiusSpeed.toInt()} px/s\n" +
+                    "ตำแหน่งคาดการณ์ 0.25 วินาที:\n" +
+                    "X: ${yellowPredictedX.toInt()}  Y: ${yellowPredictedY.toInt()}\n" +
+                    "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\n\n" +
+
                     "อัปเดตข้อมูลทุก 0.5 วินาที"
             }
 
@@ -120,7 +156,12 @@ class MainActivity : Activity() {
         layout.addView(accessibilityButton)
         layout.addView(captureButton)
 
-        setContentView(layout)
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            addView(layout)
+        }
+
+        setContentView(scrollView)
         updateStatus()
     }
 
