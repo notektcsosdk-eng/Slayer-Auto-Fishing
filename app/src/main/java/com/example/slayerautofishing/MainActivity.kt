@@ -21,18 +21,19 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var detectionStatus: TextView
+    private lateinit var autoStatus: TextView
+    private lateinit var autoButton: Button
 
     private val captureRequestCode = 1001
     private val handler = Handler(Looper.getMainLooper())
 
+    private val prefs by lazy {
+        getSharedPreferences("fishing_detection", Context.MODE_PRIVATE)
+    }
+
     private val refreshResults = object : Runnable {
         override fun run() {
             if (::detectionStatus.isInitialized) {
-                val prefs = getSharedPreferences(
-                    "fishing_detection",
-                    Context.MODE_PRIVATE
-                )
-
                 val blueCount = prefs.getInt("blue_count", 0)
                 val yellowCount = prefs.getInt("yellow_count", 0)
                 val blueFound = prefs.getBoolean("blue_found", false)
@@ -58,11 +59,9 @@ class MainActivity : Activity() {
                 val yellowRadiusSpeed = prefs.getFloat("yellow_radius_speed", 0f)
                 val yellowPredictedX = prefs.getFloat("yellow_predicted_x", 0f)
                 val yellowPredictedY = prefs.getFloat("yellow_predicted_y", 0f)
-                val yellowPredictedRadius = prefs.getFloat(
-                    "yellow_predicted_radius", 0f
-                )
+                val yellowPredictedRadius =
+                    prefs.getFloat("yellow_predicted_radius", 0f)
 
-                // ค่าตรวจจับขอบวงแหวน
                 val blueInnerRadius = prefs.getFloat("blue_inner_radius", 0f)
                 val yellowOuterRadius = prefs.getFloat("yellow_outer_radius", 0f)
                 val edgeGap = prefs.getFloat("edge_gap", 0f)
@@ -71,23 +70,19 @@ class MainActivity : Activity() {
 
                 detectionStatus.text =
                     "ผลตรวจจับล่าสุด\n\n" +
-
                     "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}\n" +
                     "จำนวนจุดสี: $blueCount\n" +
                     "ตำแหน่ง X: ${blueX.toInt()}  Y: ${blueY.toInt()}\n" +
                     "รัศมี: ${blueRadius.toInt()} px\n\n" +
-
                     "ความเร็วแนวนอน: ${blueVelocityX.toInt()} px/s\n" +
                     "ความเร็วแนวตั้ง: ${blueVelocityY.toInt()} px/s\n" +
                     "ความเร็วรวม: ${blueSpeed.toInt()} px/s\n" +
                     "ตำแหน่งคาดการณ์ 0.25 วินาที:\n" +
                     "X: ${bluePredictedX.toInt()}  Y: ${bluePredictedY.toInt()}\n\n" +
-
                     "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}\n" +
                     "จำนวนจุดสี: $yellowCount\n" +
                     "ตำแหน่ง X: ${yellowX.toInt()}  Y: ${yellowY.toInt()}\n" +
                     "รัศมี: ${yellowRadius.toInt()} px\n\n" +
-
                     "ความเร็วแนวนอน: ${yellowVelocityX.toInt()} px/s\n" +
                     "ความเร็วแนวตั้ง: ${yellowVelocityY.toInt()} px/s\n" +
                     "ความเร็วรวม: ${yellowSpeed.toInt()} px/s\n" +
@@ -95,15 +90,17 @@ class MainActivity : Activity() {
                     "ตำแหน่งคาดการณ์ 0.25 วินาที:\n" +
                     "X: ${yellowPredictedX.toInt()}  Y: ${yellowPredictedY.toInt()}\n" +
                     "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\n\n" +
-
                     "========== การวัดขอบวงแหวน ==========\n" +
                     "ขอบด้านในวงฟ้า: ${blueInnerRadius.toInt()} px\n" +
                     "ขอบด้านนอกวงเหลือง: ${yellowOuterRadius.toInt()} px\n" +
                     "ระยะห่างระหว่างขอบ: ${edgeGap.toInt()} px\n" +
                     "ความเชื่อมั่น: $edgeConfidence%\n" +
                     "สถานะการวัด: ${if (edgeValid) "วัดได้" else "ยังวัดไม่ชัด"}\n\n" +
-
                     "อัปเดตข้อมูลทุก 0.5 วินาที"
+            }
+
+            if (::autoStatus.isInitialized) {
+                updateAutoStatus()
             }
 
             handler.postDelayed(this, 500)
@@ -131,11 +128,47 @@ class MainActivity : Activity() {
             setPadding(0, 20, 0, 20)
         }
 
+        autoStatus = TextView(this).apply {
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setPadding(0, 12, 0, 12)
+        }
+
         detectionStatus = TextView(this).apply {
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, 16, 0, 16)
             text = "กำลังรอข้อมูลตรวจจับ..."
+        }
+
+        autoButton = Button(this).apply {
+            text = "เริ่มตกปลาอัตโนมัติ"
+            setOnClickListener {
+                if (isAccessibilityEnabled()) {
+                    prefs.edit()
+                        .putBoolean("auto_fishing_enabled", true)
+                        .apply()
+
+                    updateAutoStatus()
+                } else {
+                    prefs.edit()
+                        .putBoolean("auto_fishing_enabled", false)
+                        .apply()
+
+                    updateAutoStatus()
+                    status.text = "กรุณาเปิดสิทธิ์การช่วยเหลือพิเศษก่อน"
+                    startActivity(
+                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    )
+                }
+            }
+        }
+
+        val stopButton = Button(this).apply {
+            text = "หยุดตกปลาอัตโนมัติ"
+            setOnClickListener {
+                stopAutomaticFishing()
+            }
         }
 
         val accessibilityButton = Button(this).apply {
@@ -163,6 +196,9 @@ class MainActivity : Activity() {
 
         layout.addView(title)
         layout.addView(status)
+        layout.addView(autoStatus)
+        layout.addView(autoButton)
+        layout.addView(stopButton)
         layout.addView(detectionStatus)
         layout.addView(accessibilityButton)
         layout.addView(captureButton)
@@ -173,7 +209,60 @@ class MainActivity : Activity() {
         }
 
         setContentView(scrollView)
+
         updateStatus()
+        updateAutoStatus()
+    }
+
+    private fun isAccessibilityEnabled(): Boolean {
+        val component = ComponentName(
+            this,
+            FishingAccessibilityService::class.java
+        )
+
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+
+        return enabledServices.split(':').any {
+            it.equals(
+                component.flattenToString(),
+                ignoreCase = true
+            )
+        }
+    }
+
+    private fun updateAutoStatus() {
+        if (!::autoStatus.isInitialized) return
+
+        val enabled = prefs.getBoolean(
+            "auto_fishing_enabled",
+            false
+        )
+
+        autoStatus.text = if (enabled) {
+            "สถานะตกปลาอัตโนมัติ: เปิด"
+        } else {
+            "สถานะตกปลาอัตโนมัติ: ปิด"
+        }
+
+        if (::autoButton.isInitialized) {
+            autoButton.text = if (enabled) {
+                "ระบบกำลังเปิดอยู่"
+            } else {
+                "เริ่มตกปลาอัตโนมัติ"
+            }
+        }
+    }
+
+    private fun stopAutomaticFishing() {
+        prefs.edit()
+            .putBoolean("auto_fishing_enabled", false)
+            .apply()
+
+        FishingAccessibilityService.instance?.releaseScreen()
+        updateAutoStatus()
     }
 
     override fun onActivityResult(
@@ -211,6 +300,7 @@ class MainActivity : Activity() {
 
         if (::status.isInitialized) {
             updateStatus()
+            updateAutoStatus()
             handler.removeCallbacks(refreshResults)
             handler.post(refreshResults)
         }
@@ -221,25 +311,13 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    override fun onDestroy() {
+        handler.removeCallbacks(refreshResults)
+        super.onDestroy()
+    }
+
     private fun updateStatus() {
-        val component = ComponentName(
-            this,
-            FishingAccessibilityService::class.java
-        )
-
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-
-        val enabled = enabledServices.split(':').any {
-            it.equals(
-                component.flattenToString(),
-                ignoreCase = true
-            )
-        }
-
-        status.text = if (enabled) {
+        status.text = if (isAccessibilityEnabled()) {
             "สถานะ: เปิดสิทธิ์การช่วยเหลือพิเศษแล้ว"
         } else {
             "สถานะ: ยังไม่ได้เปิดสิทธิ์การช่วยเหลือพิเศษ"
