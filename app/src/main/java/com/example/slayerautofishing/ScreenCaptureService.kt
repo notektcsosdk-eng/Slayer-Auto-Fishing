@@ -25,7 +25,7 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.math.max
+
 class ScreenCaptureService : Service() {
 
     private var projection: MediaProjection? = null
@@ -35,6 +35,14 @@ class ScreenCaptureService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastAnalysisTime = 0L
     private var lastNotificationTime = 0L
+
+    // สถานะระบบกดอัตโนมัติ
+    private var autoPressing = false
+
+    private val autoSafetyRelease = Runnable {
+        releaseAutomaticPress()
+        Log.w("AutoFishing", "ปล่อยนิ้วเพื่อความปลอดภัย")
+    }
 
     private val channelId = "screen_capture"
     private val notificationId = 1001
@@ -80,6 +88,7 @@ class ScreenCaptureService : Service() {
     private val projectionCallback =
         object : MediaProjection.Callback() {
             override fun onStop() {
+                releaseAutomaticPress()
                 releaseCapture(true)
                 stopSelf()
             }
@@ -149,6 +158,7 @@ class ScreenCaptureService : Service() {
                                 "อ่านภาพไม่สำเร็จ",
                                 e
                             )
+                            releaseAutomaticPress()
                         } finally {
                             image.close()
                         }
@@ -169,12 +179,14 @@ class ScreenCaptureService : Service() {
             )
 
             if (virtualDisplay == null) {
+                releaseAutomaticPress()
                 releaseCapture(true)
                 stopSelf()
             }
 
         } catch (e: Exception) {
             Log.e("FishingDetector", "เริ่มจับภาพไม่สำเร็จ", e)
+            releaseAutomaticPress()
             releaseCapture(true)
             stopSelf()
         }
@@ -306,6 +318,18 @@ class ScreenCaptureService : Service() {
             .putLong("last_analysis_time", now)
             .apply()
 
+        // เชื่อมผลตรวจจับกับระบบกดอัตโนมัติ
+        val autoEnabled = prefs.getBoolean(
+            "auto_fishing_enabled",
+            false
+        )
+
+        updateAutomaticPress(
+            edgeResult,
+            yellowCircle,
+            autoEnabled
+        )
+
         Log.i(
             "FishingDetector",
             "ฟ้า=${blueMotion.speed} " +
@@ -342,140 +366,187 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    
-private fun measureRingEdges(
-    blueMask: BooleanArray,
-    yellowMask: BooleanArray,
-    width: Int,
-    height: Int,
-    step: Int,
-    blue: CircleResult,
-    yellow: CircleResult
-): RingEdgeResult {
-
-    if (!blue.found || !yellow.found) {
-        return RingEdgeResult(0f, 0f, 0f, 0, false)
-    }
-
-    // ใช้จุดกึ่งกลางวงเหลืองเป็นจุดอ้างอิง
-    val centerX = yellow.centerX
-    val centerY = yellow.centerY
-
-    val blueInnerValues = mutableListOf<Float>()
-    val yellowOuterValues = mutableListOf<Float>()
-
-    val screenWidth = width * step
-    val screenHeight = height * step
-    val maxRadius = min(screenWidth, screenHeight) / 2f
-
-    for (angle in 0 until 360) {
-        val radians = Math.toRadians(angle.toDouble())
-        val dx = cos(radians).toFloat()
-        val dy = sin(radians).toFloat()
-
-        var radius = 8f
-
-        var yellowRun = 0
-        var yellowEnd = -1f
-        var yellowFound = false
-
-        var blueRun = 0
-        var blueStart = -1f
-        var blueFound = false
-
-        while (radius <= maxRadius) {
-            val px = centerX + dx * radius
-            val py = centerY + dy * radius
-
-            val gx = (px / step).toInt()
-            val gy = (py / step).toInt()
-
-            if (gx !in 0 until width || gy !in 0 until height) {
-                radius += step.toFloat()
-                continue
-            }
-
-            val index = gy * width + gx
-
-            if (!yellowFound) {
-                if (yellowMask[index]) {
-                    yellowRun++
-                    yellowEnd = radius
-                } else {
-                    if (yellowRun >= 2) {
-                        yellowFound = true
-                    }
-                    yellowRun = 0
-                }
-            } else if (!blueFound) {
-                if (blueMask[index]) {
-                    if (blueRun == 0) {
-                        blueStart = radius
-                    }
-                    blueRun++
-                } else {
-                    if (blueRun >= 2) {
-                        blueFound = true
-                    }
-                    blueRun = 0
-                }
-            }
-
-            if (yellowFound && blueFound) break
-
-            radius += step.toFloat()
-        }
-
-        // ตรวจสอบข้อมูลที่ยังไม่จบเมื่อถึงขอบภาพ
-        if (!yellowFound && yellowRun >= 2) {
-            yellowFound = true
-        }
-
-        if (!blueFound && blueRun >= 2) {
-            blueFound = true
-        }
-
-        // เก็บเฉพาะแนวที่พบทั้งวงเหลืองและวงฟ้าตามลำดับ
-        if (yellowFound && blueFound &&
-            yellowEnd > 0f && blueStart > 0f &&
-            blueStart >= yellowEnd
+    // ควบคุมการกดและปล่อยตามระยะห่างของขอบวง
+    private fun updateAutomaticPress(
+        edge: RingEdgeResult,
+        yellow: CircleResult,
+        enabled: Boolean
+    ) {
+        if (!enabled ||
+            !edge.valid ||
+            edge.confidence < 70 ||
+            !yellow.found
         ) {
-            yellowOuterValues.add(yellowEnd)
-            blueInnerValues.add(blueStart)
+            releaseAutomaticPress()
+            return
+        }
+
+        val accessibility = FishingAccessibilityService.instance
+
+        if (accessibility == null) {
+            releaseAutomaticPress()
+            return
+        }
+
+        // ถ้าภาพยังอ่านได้ ให้ต่อเวลาเฝ้าระวังนิ้วค้าง
+        handler.removeCallbacks(autoSafetyRelease)
+        handler.postDelayed(autoSafetyRelease, 700L)
+
+        // ช่องว่างมาก: กดค้างเพื่อขยายวงเหลือง
+        if (edge.gap > 18f && !autoPressing) {
+            accessibility.holdScreen(
+                yellow.centerX,
+                yellow.centerY
+            )
+
+            autoPressing = true
+            Log.i("AutoFishing", "เริ่มกดค้าง gap=${edge.gap}")
+
+        // ใกล้ขอบเป้าหมาย: ปล่อยนิ้ว
+        } else if (edge.gap <= 8f && autoPressing) {
+            accessibility.releaseScreen()
+            autoPressing = false
+            Log.i("AutoFishing", "ปล่อยนิ้ว gap=${edge.gap}")
         }
     }
 
-    fun median(values: List<Float>): Float {
-        if (values.isEmpty()) return 0f
-        val sorted = values.sorted()
-        return sorted[sorted.size / 2]
+    private fun releaseAutomaticPress() {
+        handler.removeCallbacks(autoSafetyRelease)
+
+        FishingAccessibilityService.instance?.releaseScreen()
+
+        autoPressing = false
     }
 
-    val matchedRays = min(
-        blueInnerValues.size,
-        yellowOuterValues.size
-    )
+    private fun measureRingEdges(
+        blueMask: BooleanArray,
+        yellowMask: BooleanArray,
+        width: Int,
+        height: Int,
+        step: Int,
+        blue: CircleResult,
+        yellow: CircleResult
+    ): RingEdgeResult {
 
-    val blueInner = median(blueInnerValues)
-    val yellowOuter = median(yellowOuterValues)
+        if (!blue.found || !yellow.found) {
+            return RingEdgeResult(0f, 0f, 0f, 0, false)
+        }
 
-    val confidence = matchedRays * 100 / 360
+        val centerX = yellow.centerX
+        val centerY = yellow.centerY
 
-    val valid =
-        matchedRays >= 30 &&
-        blueInner > 0f &&
-        yellowOuter > 0f &&
-        blueInner >= yellowOuter
+        val blueInnerValues = mutableListOf<Float>()
+        val yellowOuterValues = mutableListOf<Float>()
 
-    return RingEdgeResult(
-        blueInnerRadius = blueInner,
-        yellowOuterRadius = yellowOuter,
-        gap = if (valid) blueInner - yellowOuter else 0f,
-        confidence = if (valid) confidence else 0,
-        valid = valid
-    )
-}
+        val screenWidth = width * step
+        val screenHeight = height * step
+        val maxRadius = min(screenWidth, screenHeight) / 2f
 
+        for (angle in 0 until 360) {
+            val radians = Math.toRadians(angle.toDouble())
+            val dx = cos(radians).toFloat()
+            val dy = sin(radians).toFloat()
+
+            var radius = 8f
+
+            var yellowRun = 0
+            var yellowEnd = -1f
+            var yellowFound = false
+
+            var blueRun = 0
+            var blueStart = -1f
+            var blueFound = false
+
+            while (radius <= maxRadius) {
+                val px = centerX + dx * radius
+                val py = centerY + dy * radius
+
+                val gx = (px / step).toInt()
+                val gy = (py / step).toInt()
+
+                if (gx !in 0 until width || gy !in 0 until height) {
+                    radius += step.toFloat()
+                    continue
+                }
+
+                val index = gy * width + gx
+
+                if (!yellowFound) {
+                    if (yellowMask[index]) {
+                        yellowRun++
+                        yellowEnd = radius
+                    } else {
+                        if (yellowRun >= 2) {
+                            yellowFound = true
+                        }
+                        yellowRun = 0
+                    }
+                } else if (!blueFound) {
+                    if (blueMask[index]) {
+                        if (blueRun == 0) {
+                            blueStart = radius
+                        }
+                        blueRun++
+                    } else {
+                        if (blueRun >= 2) {
+                            blueFound = true
+                        }
+                        blueRun = 0
+                    }
+                }
+
+                if (yellowFound && blueFound) break
+
+                radius += step.toFloat()
+            }
+
+            if (!yellowFound && yellowRun >= 2) {
+                yellowFound = true
+            }
+
+            if (!blueFound && blueRun >= 2) {
+                blueFound = true
+            }
+
+            if (yellowFound && blueFound &&
+                yellowEnd > 0f && blueStart > 0f &&
+                blueStart >= yellowEnd
+            ) {
+                yellowOuterValues.add(yellowEnd)
+                blueInnerValues.add(blueStart)
+            }
+        }
+
+        fun median(values: List<Float>): Float {
+            if (values.isEmpty()) return 0f
+            val sorted = values.sorted()
+            return sorted[sorted.size / 2]
+        }
+
+        val matchedRays = min(
+            blueInnerValues.size,
+            yellowOuterValues.size
+        )
+
+        val blueInner = median(blueInnerValues)
+        val yellowOuter = median(yellowOuterValues)
+
+        val confidence = matchedRays * 100 / 360
+
+        val valid =
+            matchedRays >= 30 &&
+            blueInner > 0f &&
+            yellowOuter > 0f &&
+            blueInner >= yellowOuter
+
+        return RingEdgeResult(
+            blueInnerRadius = blueInner,
+            yellowOuterRadius = yellowOuter,
+            gap = if (valid) blueInner - yellowOuter else 0f,
+            confidence = if (valid) confidence else 0,
+            valid = valid
+        )
+    }
 
     private fun calculateBlueMotion(
         circle: CircleResult,
@@ -574,8 +645,6 @@ private fun measureRingEdges(
         val queue = IntArray(mask.size)
 
         var bestSize = 0
-        var bestSumX = 0L
-        var bestSumY = 0L
         var bestMinX = 0
         var bestMaxX = 0
         var bestMinY = 0
@@ -591,8 +660,6 @@ private fun measureRingEdges(
             visited[start] = true
 
             var count = 0
-            var sumX = 0L
-            var sumY = 0L
 
             var minX = width
             var maxX = 0
@@ -605,8 +672,6 @@ private fun measureRingEdges(
                 val y = current / width
 
                 count++
-                sumX += x
-                sumY += y
 
                 minX = minOf(minX, x)
                 maxX = maxOf(maxX, x)
@@ -621,7 +686,8 @@ private fun measureRingEdges(
                         val ny = y + dy
 
                         if (nx !in 0 until width ||
-                            ny !in 0 until height) continue
+                            ny !in 0 until height
+                        ) continue
 
                         val next = ny * width + nx
 
@@ -635,8 +701,6 @@ private fun measureRingEdges(
 
             if (count > bestSize) {
                 bestSize = count
-                bestSumX = sumX
-                bestSumY = sumY
                 bestMinX = minX
                 bestMaxX = maxX
                 bestMinY = minY
@@ -648,7 +712,6 @@ private fun measureRingEdges(
             return CircleResult(false, 0f, 0f, 0f, bestSize)
         }
 
-        // ใช้จุดกึ่งกลางกรอบของกลุ่มสี แทนค่าเฉลี่ยจุดสี
         val centerX = ((bestMinX + bestMaxX) / 2f) * step
         val centerY = ((bestMinY + bestMaxY) / 2f) * step
 
@@ -740,6 +803,7 @@ private fun measureRingEdges(
     }
 
     override fun onDestroy() {
+        releaseAutomaticPress()
         releaseCapture(true)
         super.onDestroy()
     }
