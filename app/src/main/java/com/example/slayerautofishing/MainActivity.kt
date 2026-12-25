@@ -32,14 +32,31 @@ class MainActivity : Activity() {
                     Context.MODE_PRIVATE
                 )
 
-                val blue = prefs.getInt("blue_count", 0)
-                val yellow = prefs.getInt("yellow_count", 0)
+                val blueCount = prefs.getInt("blue_count", 0)
+                val yellowCount = prefs.getInt("yellow_count", 0)
+
+                val blueFound = prefs.getBoolean("blue_found", false)
+                val yellowFound = prefs.getBoolean("yellow_found", false)
+
+                val blueX = prefs.getFloat("blue_center_x", 0f)
+                val blueY = prefs.getFloat("blue_center_y", 0f)
+                val blueRadius = prefs.getFloat("blue_radius", 0f)
+
+                val yellowX = prefs.getFloat("yellow_center_x", 0f)
+                val yellowY = prefs.getFloat("yellow_center_y", 0f)
+                val yellowRadius = prefs.getFloat("yellow_radius", 0f)
 
                 detectionStatus.text =
                     "ผลตรวจจับล่าสุด\n\n" +
-                    "🔵 สีฟ้า: $blue จุด\n" +
-                    "🟡 สีเหลือง: $yellow จุด\n\n" +
-                    "อัปเดตจากระบบจับภาพ"
+                    "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}\n" +
+                    "จำนวนจุดสี: $blueCount\n" +
+                    "ตำแหน่ง X: ${blueX.toInt()}  Y: ${blueY.toInt()}\n" +
+                    "รัศมี: ${blueRadius.toInt()} px\n\n" +
+                    "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}\n" +
+                    "จำนวนจุดสี: $yellowCount\n" +
+                    "ตำแหน่ง X: ${yellowX.toInt()}  Y: ${yellowY.toInt()}\n" +
+                    "รัศมี: ${yellowRadius.toInt()} px\n\n" +
+                    "อัปเดตข้อมูลทุก 0.5 วินาที"
             }
 
             handler.postDelayed(this, 500)
@@ -52,7 +69,7 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(32, 32, 32, 32)
+            setPadding(24, 24, 24, 24)
         }
 
         val title = TextView(this).apply {
@@ -62,15 +79,15 @@ class MainActivity : Activity() {
         }
 
         status = TextView(this).apply {
-            textSize = 18f
+            textSize = 17f
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 24)
+            setPadding(0, 20, 0, 20)
         }
 
         detectionStatus = TextView(this).apply {
-            textSize = 18f
+            textSize = 16f
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 24)
+            setPadding(0, 16, 0, 16)
             text = "กำลังรอข้อมูลตรวจจับ..."
         }
 
@@ -139,8 +156,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+
         if (::status.isInitialized) {
             updateStatus()
+            handler.removeCallbacks(refreshResults)
             handler.post(refreshResults)
         }
     }
