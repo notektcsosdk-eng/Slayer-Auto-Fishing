@@ -1,4 +1,3 @@
-
 package com.example.slayerautofishing
 
 import android.app.Activity
@@ -171,6 +170,21 @@ class MainActivity : Activity() {
             }
         }
 
+        // ปุ่มทดสอบระบบโดยไม่เข้าเกม
+        val testReport = TextView(this).apply {
+            textSize = 15f
+            setPadding(8, 16, 8, 16)
+            text = "ยังไม่ได้ทดสอบระบบ"
+        }
+
+        val selfTestButton = Button(this).apply {
+            text = "ทดสอบระบบโดยไม่เข้าเกม"
+            setOnClickListener {
+                stopAutomaticFishing()
+                testReport.text = SelfTest.runAll()
+            }
+        }
+
         val accessibilityButton = Button(this).apply {
             text = "เปิดการช่วยเหลือพิเศษ"
             setOnClickListener {
@@ -199,6 +213,8 @@ class MainActivity : Activity() {
         layout.addView(autoStatus)
         layout.addView(autoButton)
         layout.addView(stopButton)
+        layout.addView(selfTestButton)
+        layout.addView(testReport)
         layout.addView(detectionStatus)
         layout.addView(accessibilityButton)
         layout.addView(captureButton)
