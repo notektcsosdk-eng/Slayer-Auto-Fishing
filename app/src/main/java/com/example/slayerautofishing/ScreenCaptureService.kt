@@ -35,6 +35,14 @@ class ScreenCaptureService : Service() {
     private val channelId = "screen_capture"
     private val notificationId = 1001
 
+    private data class CircleResult(
+        val found: Boolean,
+        val centerX: Float,
+        val centerY: Float,
+        val radius: Float,
+        val pixels: Int
+    )
+
     private val projectionCallback =
         object : MediaProjection.Callback() {
             override fun onStop() {
@@ -69,7 +77,7 @@ class ScreenCaptureService : Service() {
                 return START_NOT_STICKY
             }
 
-            createNotification("กำลังเริ่มอ่านภาพหน้าจอ")
+            createNotification("กำลังอ่านภาพหน้าจอ")
 
             val manager = getSystemService(
                 MEDIA_PROJECTION_SERVICE
@@ -134,11 +142,7 @@ class ScreenCaptureService : Service() {
             }
 
         } catch (e: Exception) {
-            Log.e(
-                "FishingDetector",
-                "เริ่มจับภาพไม่สำเร็จ",
-                e
-            )
+            Log.e("FishingDetector", "เริ่มจับภาพไม่สำเร็จ", e)
             releaseCapture(true)
             stopSelf()
         }
@@ -148,7 +152,6 @@ class ScreenCaptureService : Service() {
 
     private fun analyzeImage(image: Image) {
         val now = SystemClock.elapsedRealtime()
-
         if (now - lastAnalysisTime < 200) return
         lastAnalysisTime = now
 
@@ -157,11 +160,22 @@ class ScreenCaptureService : Service() {
         val rowStride = plane.rowStride
         val pixelStride = plane.pixelStride
 
+        val step = 4
+        val gridWidth = (image.width + step - 1) / step
+        val gridHeight = (image.height + step - 1) / step
+        val total = gridWidth * gridHeight
+
+        val blueMask = BooleanArray(total)
+        val yellowMask = BooleanArray(total)
+
         var blueCount = 0
         var yellowCount = 0
 
-        for (y in 0 until image.height step 6) {
-            for (x in 0 until image.width step 6) {
+        for (gy in 0 until gridHeight) {
+            val y = gy * step
+
+            for (gx in 0 until gridWidth) {
+                val x = gx * step
                 val index = y * rowStride + x * pixelStride
 
                 if (index + 2 >= buffer.limit()) continue
@@ -169,6 +183,8 @@ class ScreenCaptureService : Service() {
                 val red = buffer.get(index).toInt() and 0xFF
                 val green = buffer.get(index + 1).toInt() and 0xFF
                 val blue = buffer.get(index + 2).toInt() and 0xFF
+
+                val position = gy * gridWidth + gx
 
                 val isBlue =
                     blue > 110 &&
@@ -181,40 +197,180 @@ class ScreenCaptureService : Service() {
                     blue < 130 &&
                     red > blue * 1.4
 
-                if (isBlue) blueCount++
-                if (isYellow) yellowCount++
+                if (isBlue) {
+                    blueMask[position] = true
+                    blueCount++
+                }
+
+                if (isYellow) {
+                    yellowMask[position] = true
+                    yellowCount++
+                }
             }
         }
 
-        // ส่งผลตรวจจับไปแสดงในหน้าแอป
-        getSharedPreferences(
+        val blueCircle = findLargestGroup(
+            blueMask,
+            gridWidth,
+            gridHeight,
+            step
+        )
+
+        val yellowCircle = findLargestGroup(
+            yellowMask,
+            gridWidth,
+            gridHeight,
+            step
+        )
+
+        val prefs = getSharedPreferences(
             "fishing_detection",
             MODE_PRIVATE
-        ).edit()
+        )
+
+        prefs.edit()
             .putInt("blue_count", blueCount)
             .putInt("yellow_count", yellowCount)
+            .putBoolean("blue_found", blueCircle.found)
+            .putBoolean("yellow_found", yellowCircle.found)
+            .putFloat("blue_center_x", blueCircle.centerX)
+            .putFloat("blue_center_y", blueCircle.centerY)
+            .putFloat("blue_radius", blueCircle.radius)
+            .putFloat("yellow_center_x", yellowCircle.centerX)
+            .putFloat("yellow_center_y", yellowCircle.centerY)
+            .putFloat("yellow_radius", yellowCircle.radius)
             .apply()
 
         Log.i(
             "FishingDetector",
-            "ฟ้า=$blueCount จุด, เหลือง=$yellowCount จุด"
+            "ฟ้า=${blueCircle.found} " +
+            "กลาง=${blueCircle.centerX},${blueCircle.centerY} " +
+            "รัศมี=${blueCircle.radius} | " +
+            "เหลือง=${yellowCircle.found} " +
+            "กลาง=${yellowCircle.centerX},${yellowCircle.centerY}"
         )
 
         if (now - lastNotificationTime >= 1000) {
             lastNotificationTime = now
 
-            val blueText =
-                if (blueCount > 0) "พบ $blueCount จุด"
-                else "ไม่พบ"
+            val blueText = if (blueCircle.found) {
+                "พบกลุ่มสีฟ้า"
+            } else {
+                "ไม่พบวงฟ้า"
+            }
 
-            val yellowText =
-                if (yellowCount > 0) "พบ $yellowCount จุด"
-                else "ไม่พบ"
+            val yellowText = if (yellowCircle.found) {
+                "พบกลุ่มสีเหลือง"
+            } else {
+                "ไม่พบวงเหลือง"
+            }
 
-            updateNotification(
-                "ฟ้า: $blueText | เหลือง: $yellowText"
-            )
+            updateNotification("$blueText | $yellowText")
         }
+    }
+
+    private fun findLargestGroup(
+        mask: BooleanArray,
+        width: Int,
+        height: Int,
+        step: Int
+    ): CircleResult {
+
+        val visited = BooleanArray(mask.size)
+        val queue = IntArray(mask.size)
+
+        var bestSize = 0
+        var bestSumX = 0L
+        var bestSumY = 0L
+        var bestMinX = 0
+        var bestMaxX = 0
+        var bestMinY = 0
+        var bestMaxY = 0
+
+        for (start in mask.indices) {
+            if (!mask[start] || visited[start]) continue
+
+            var head = 0
+            var tail = 0
+
+            queue[tail++] = start
+            visited[start] = true
+
+            var count = 0
+            var sumX = 0L
+            var sumY = 0L
+
+            var minX = width
+            var maxX = 0
+            var minY = height
+            var maxY = 0
+
+            while (head < tail) {
+                val current = queue[head++]
+                val x = current % width
+                val y = current / width
+
+                count++
+                sumX += x
+                sumY += y
+
+                minX = minOf(minX, x)
+                maxX = maxOf(maxX, x)
+                minY = minOf(minY, y)
+                maxY = maxOf(maxY, y)
+
+                for (dy in -1..1) {
+                    for (dx in -1..1) {
+                        if (dx == 0 && dy == 0) continue
+
+                        val nx = x + dx
+                        val ny = y + dy
+
+                        if (nx !in 0 until width ||
+                            ny !in 0 until height) continue
+
+                        val next = ny * width + nx
+
+                        if (mask[next] && !visited[next]) {
+                            visited[next] = true
+                            queue[tail++] = next
+                        }
+                    }
+                }
+            }
+
+            if (count > bestSize) {
+                bestSize = count
+                bestSumX = sumX
+                bestSumY = sumY
+                bestMinX = minX
+                bestMaxX = maxX
+                bestMinY = minY
+                bestMaxY = maxY
+            }
+        }
+
+        if (bestSize < 3) {
+            return CircleResult(false, 0f, 0f, 0f, bestSize)
+        }
+
+        val centerX =
+            (bestSumX.toFloat() / bestSize) * step
+
+        val centerY =
+            (bestSumY.toFloat() / bestSize) * step
+
+        val boxWidth = (bestMaxX - bestMinX + 1) * step
+        val boxHeight = (bestMaxY - bestMinY + 1) * step
+        val radius = (boxWidth + boxHeight) / 4f
+
+        return CircleResult(
+            true,
+            centerX,
+            centerY,
+            radius,
+            bestSize
+        )
     }
 
     private fun createNotification(message: String) {
@@ -261,10 +417,8 @@ class ScreenCaptureService : Service() {
     }
 
     private fun updateNotification(message: String) {
-        val notification = buildNotification(message)
-
         getSystemService(NotificationManager::class.java)
-            .notify(notificationId, notification)
+            .notify(notificationId, buildNotification(message))
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
