@@ -35,7 +35,6 @@ class MainActivity : Activity() {
 
                 val blueCount = prefs.getInt("blue_count", 0)
                 val yellowCount = prefs.getInt("yellow_count", 0)
-
                 val blueFound = prefs.getBoolean("blue_found", false)
                 val yellowFound = prefs.getBoolean("yellow_found", false)
 
@@ -47,14 +46,12 @@ class MainActivity : Activity() {
                 val yellowY = prefs.getFloat("yellow_center_y", 0f)
                 val yellowRadius = prefs.getFloat("yellow_radius", 0f)
 
-                // ความเร็วและตำแหน่งคาดการณ์ของวงกลมสีฟ้า
                 val blueVelocityX = prefs.getFloat("blue_velocity_x", 0f)
                 val blueVelocityY = prefs.getFloat("blue_velocity_y", 0f)
                 val blueSpeed = prefs.getFloat("blue_speed", 0f)
                 val bluePredictedX = prefs.getFloat("blue_predicted_x", 0f)
                 val bluePredictedY = prefs.getFloat("blue_predicted_y", 0f)
 
-                // ความเร็วและตำแหน่งคาดการณ์ของวงกลมสีเหลือง
                 val yellowVelocityX = prefs.getFloat("yellow_velocity_x", 0f)
                 val yellowVelocityY = prefs.getFloat("yellow_velocity_y", 0f)
                 val yellowSpeed = prefs.getFloat("yellow_speed", 0f)
@@ -64,6 +61,13 @@ class MainActivity : Activity() {
                 val yellowPredictedRadius = prefs.getFloat(
                     "yellow_predicted_radius", 0f
                 )
+
+                // ค่าตรวจจับขอบวงแหวน
+                val blueInnerRadius = prefs.getFloat("blue_inner_radius", 0f)
+                val yellowOuterRadius = prefs.getFloat("yellow_outer_radius", 0f)
+                val edgeGap = prefs.getFloat("edge_gap", 0f)
+                val edgeConfidence = prefs.getInt("edge_confidence", 0)
+                val edgeValid = prefs.getBoolean("edge_valid", false)
 
                 detectionStatus.text =
                     "ผลตรวจจับล่าสุด\n\n" +
@@ -91,6 +95,13 @@ class MainActivity : Activity() {
                     "ตำแหน่งคาดการณ์ 0.25 วินาที:\n" +
                     "X: ${yellowPredictedX.toInt()}  Y: ${yellowPredictedY.toInt()}\n" +
                     "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\n\n" +
+
+                    "========== การวัดขอบวงแหวน ==========\n" +
+                    "ขอบด้านในวงฟ้า: ${blueInnerRadius.toInt()} px\n" +
+                    "ขอบด้านนอกวงเหลือง: ${yellowOuterRadius.toInt()} px\n" +
+                    "ระยะห่างระหว่างขอบ: ${edgeGap.toInt()} px\n" +
+                    "ความเชื่อมั่น: $edgeConfidence%\n" +
+                    "สถานะการวัด: ${if (edgeValid) "วัดได้" else "ยังวัดไม่ชัด"}\n\n" +
 
                     "อัปเดตข้อมูลทุก 0.5 วินาที"
             }
