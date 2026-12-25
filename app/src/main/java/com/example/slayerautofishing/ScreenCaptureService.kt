@@ -25,7 +25,7 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
-
+import kotlin.math.max
 class ScreenCaptureService : Service() {
 
     private var projection: MediaProjection? = null
