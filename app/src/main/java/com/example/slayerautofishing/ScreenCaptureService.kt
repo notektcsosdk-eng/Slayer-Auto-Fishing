@@ -80,7 +80,7 @@ class ScreenCaptureService : Service() {
     private val projectionCallback =
         object : MediaProjection.Callback() {
             override fun onStop() {
-                releaseCapture(false)
+                releaseCapture(true)
                 stopSelf()
             }
         }
@@ -117,10 +117,7 @@ class ScreenCaptureService : Service() {
                 MEDIA_PROJECTION_SERVICE
             ) as MediaProjectionManager
 
-            projection = manager.getMediaProjection(
-                resultCode,
-                data
-            )
+            projection = manager.getMediaProjection(resultCode, data)
 
             val metrics = resources.displayMetrics
             val width = metrics.widthPixels
@@ -142,6 +139,7 @@ class ScreenCaptureService : Service() {
             imageReader?.setOnImageAvailableListener(
                 { reader ->
                     val image = reader.acquireLatestImage()
+
                     if (image != null) {
                         try {
                             analyzeImage(image)
@@ -245,17 +243,11 @@ class ScreenCaptureService : Service() {
         }
 
         val blueCircle = findLargestGroup(
-            blueMask,
-            gridWidth,
-            gridHeight,
-            step
+            blueMask, gridWidth, gridHeight, step
         )
 
         val yellowCircle = findLargestGroup(
-            yellowMask,
-            gridWidth,
-            gridHeight,
-            step
+            yellowMask, gridWidth, gridHeight, step
         )
 
         val edgeResult = measureRingEdges(
@@ -268,15 +260,8 @@ class ScreenCaptureService : Service() {
             yellowCircle
         )
 
-        val blueMotion = calculateBlueMotion(
-            blueCircle,
-            now
-        )
-
-        val yellowMotion = calculateYellowMotion(
-            yellowCircle,
-            now
-        )
+        val blueMotion = calculateBlueMotion(blueCircle, now)
+        val yellowMotion = calculateYellowMotion(yellowCircle, now)
 
         val prefs = getSharedPreferences(
             "fishing_detection",
@@ -323,11 +308,11 @@ class ScreenCaptureService : Service() {
 
         Log.i(
             "FishingDetector",
-            "ฟ้า speed=${blueMotion.speed} " +
-            "เหลือง speed=${yellowMotion.speed} " +
-            "ขอบฟ้าด้านใน=${edgeResult.blueInnerRadius} " +
-            "ขอบเหลืองด้านนอก=${edgeResult.yellowOuterRadius} " +
-            "ระยะห่าง=${edgeResult.gap} " +
+            "ฟ้า=${blueMotion.speed} " +
+            "เหลือง=${yellowMotion.speed} " +
+            "ขอบฟ้า=${edgeResult.blueInnerRadius} " +
+            "ขอบเหลือง=${edgeResult.yellowOuterRadius} " +
+            "ช่องว่าง=${edgeResult.gap} " +
             "ความเชื่อมั่น=${edgeResult.confidence}% " +
             "ใช้ได้=${edgeResult.valid}"
         )
@@ -353,9 +338,7 @@ class ScreenCaptureService : Service() {
                 "ยังวัดขอบไม่ชัด"
             }
 
-            updateNotification(
-                "$blueText | $yellowText | $edgeText"
-            )
+            updateNotification("$blueText | $yellowText | $edgeText")
         }
     }
 
@@ -373,6 +356,7 @@ class ScreenCaptureService : Service() {
             return RingEdgeResult(0f, 0f, 0f, 0, false)
         }
 
+        // ใช้จุดกึ่งกลางของวงทั้งสองเป็นจุดเริ่มวัด
         val centerX = (blue.centerX + yellow.centerX) / 2f
         val centerY = (blue.centerY + yellow.centerY) / 2f
 
@@ -381,21 +365,20 @@ class ScreenCaptureService : Service() {
 
         val screenWidth = width * step
         val screenHeight = height * step
-        val maxRadius = sqrt(
-            screenWidth.toFloat() * screenWidth +
-            screenHeight.toFloat() * screenHeight
-        ) / 2f
+        val maxRadius = min(screenWidth, screenHeight) / 2f
 
         for (angle in 0 until 360) {
             val radians = Math.toRadians(angle.toDouble())
             val dx = cos(radians).toFloat()
             val dy = sin(radians).toFloat()
 
-            var radius = 12f
-            var blueRunStart = -1f
-            var blueRunLength = 0
-            var yellowRunEnd = -1f
-            var yellowRunLength = 0
+            var radius = 8f
+
+            var blueStart = -1f
+            var blueLength = 0
+            var yellowEnd = -1f
+            var yellowLength = 0
+
             var foundBlue = false
             var foundYellow = false
 
@@ -416,41 +399,41 @@ class ScreenCaptureService : Service() {
 
                 if (!foundBlue) {
                     if (blueMask[index]) {
-                        if (blueRunLength == 0) {
-                            blueRunStart = radius
+                        if (blueLength == 0) {
+                            blueStart = radius
                         }
-                        blueRunLength++
+                        blueLength++
                     } else {
-                        if (blueRunLength >= 2) {
-                            blueInnerValues.add(blueRunStart)
+                        if (blueLength >= 2) {
+                            blueInnerValues.add(blueStart)
                             foundBlue = true
                         }
-                        blueRunLength = 0
+                        blueLength = 0
                     }
                 }
 
                 if (!foundYellow) {
                     if (yellowMask[index]) {
-                        yellowRunLength++
-                        yellowRunEnd = radius
+                        yellowLength++
+                        yellowEnd = radius
                     } else {
-                        if (yellowRunLength >= 2) {
-                            yellowOuterValues.add(yellowRunEnd)
+                        if (yellowLength >= 2) {
+                            yellowOuterValues.add(yellowEnd)
                             foundYellow = true
                         }
-                        yellowRunLength = 0
+                        yellowLength = 0
                     }
                 }
 
                 radius += step.toFloat()
             }
 
-            if (!foundBlue && blueRunLength >= 2) {
-                blueInnerValues.add(blueRunStart)
+            if (!foundBlue && blueLength >= 2) {
+                blueInnerValues.add(blueStart)
             }
 
-            if (!foundYellow && yellowRunLength >= 2) {
-                yellowOuterValues.add(yellowRunEnd)
+            if (!foundYellow && yellowLength >= 2) {
+                yellowOuterValues.add(yellowEnd)
             }
         }
 
@@ -463,19 +446,46 @@ class ScreenCaptureService : Service() {
         val blueInner = median(blueInnerValues)
         val yellowOuter = median(yellowOuterValues)
 
-        val confidence = min(
+        val matchedRays = min(
             blueInnerValues.size,
             yellowOuterValues.size
-        ) * 100 / 360
+        )
+
+        val rawConfidence = matchedRays * 100 / 360
+
+        // ตรวจลำดับขนาด: วงเหลืองต้องอยู่ด้านในวงฟ้า
+        val correctOrder =
+            blueInner > 0f &&
+            yellowOuter > 0f &&
+            yellowOuter < blueInner
+
+        // ถ้าศูนย์กลางสองวงห่างกันมาก ไม่ยอมรับผลวัด
+        val centerDistance = sqrt(
+            (blue.centerX - yellow.centerX) *
+            (blue.centerX - yellow.centerX) +
+            (blue.centerY - yellow.centerY) *
+            (blue.centerY - yellow.centerY)
+        )
+
+        val centersClose =
+            centerDistance < max(24f, blue.radius * 0.25f)
 
         val valid =
             blueInnerValues.size >= 30 &&
-            yellowOuterValues.size >= 30
+            yellowOuterValues.size >= 30 &&
+            correctOrder &&
+            centersClose
+
+        val confidence = if (valid) {
+            rawConfidence
+        } else {
+            0
+        }
 
         return RingEdgeResult(
             blueInnerRadius = blueInner,
             yellowOuterRadius = yellowOuter,
-            gap = blueInner - yellowOuter,
+            gap = if (valid) blueInner - yellowOuter else 0f,
             confidence = confidence,
             valid = valid
         )
@@ -652,11 +662,9 @@ class ScreenCaptureService : Service() {
             return CircleResult(false, 0f, 0f, 0f, bestSize)
         }
 
-        val centerX =
-            (bestSumX.toFloat() / bestSize) * step
-
-        val centerY =
-            (bestSumY.toFloat() / bestSize) * step
+        // ใช้จุดกึ่งกลางกรอบของกลุ่มสี แทนค่าเฉลี่ยจุดสี
+        val centerX = ((bestMinX + bestMaxX) / 2f) * step
+        val centerY = ((bestMinY + bestMaxY) / 2f) * step
 
         val boxWidth = (bestMaxX - bestMinX + 1) * step
         val boxHeight = (bestMaxY - bestMinY + 1) * step
@@ -685,7 +693,7 @@ class ScreenCaptureService : Service() {
 
         val notification = buildNotification(message)
 
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 notificationId,
                 notification,
@@ -696,49 +704,52 @@ class ScreenCaptureService : Service() {
         }
     }
 
+    private fun updateNotification(message: String) {
+        val notification = buildNotification(message)
+
+        getSystemService(NotificationManager::class.java)
+            .notify(notificationId, notification)
+    }
+
     private fun buildNotification(message: String): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, channelId)
         } else {
+            @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
 
         return builder
             .setContentTitle("Slayer Auto Fishing")
             .setContentText(message)
-            .setStyle(
-                Notification.BigTextStyle().bigText(message)
-            )
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setOngoing(true)
             .build()
     }
 
-    private fun updateNotification(message: String) {
-        getSystemService(NotificationManager::class.java)
-            .notify(notificationId, buildNotification(message))
-    }
+    private fun releaseCapture(removeNotification: Boolean) {
+        try {
+            virtualDisplay?.release()
+            virtualDisplay = null
 
-    private fun releaseCapture(stopProjection: Boolean) {
-        imageReader?.setOnImageAvailableListener(null, null)
+            imageReader?.setOnImageAvailableListener(null, null)
+            imageReader?.close()
+            imageReader = null
 
-        virtualDisplay?.release()
-        virtualDisplay = null
+            projection?.unregisterCallback(projectionCallback)
+            projection?.stop()
+            projection = null
 
-        imageReader?.close()
-        imageReader = null
-
-        val currentProjection = projection
-        projection = null
-
-        if (currentProjection != null) {
-            if (stopProjection) {
-                currentProjection.stop()
-            } else {
-                currentProjection.unregisterCallback(
-                    projectionCallback
-                )
+            if (removeNotification) {
+                if (Build.VERSION.SDK_INT >= 24) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                } else {
+                    @Suppress("DEPRECATION")
+                    stopForeground(true)
+                }
             }
+        } catch (e: Exception) {
+            Log.e("FishingDetector", "ปิดระบบจับภาพไม่สำเร็จ", e)
         }
     }
 
