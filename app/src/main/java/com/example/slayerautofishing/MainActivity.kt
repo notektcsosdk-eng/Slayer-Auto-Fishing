@@ -8,6 +8,8 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
@@ -17,7 +19,32 @@ import android.widget.TextView
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
+    private lateinit var detectionStatus: TextView
+
     private val captureRequestCode = 1001
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val refreshResults = object : Runnable {
+        override fun run() {
+            if (::detectionStatus.isInitialized) {
+                val prefs = getSharedPreferences(
+                    "fishing_detection",
+                    Context.MODE_PRIVATE
+                )
+
+                val blue = prefs.getInt("blue_count", 0)
+                val yellow = prefs.getInt("yellow_count", 0)
+
+                detectionStatus.text =
+                    "ผลตรวจจับล่าสุด\n\n" +
+                    "🔵 สีฟ้า: $blue จุด\n" +
+                    "🟡 สีเหลือง: $yellow จุด\n\n" +
+                    "อัปเดตจากระบบจับภาพ"
+            }
+
+            handler.postDelayed(this, 500)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +64,14 @@ class MainActivity : Activity() {
         status = TextView(this).apply {
             textSize = 18f
             gravity = Gravity.CENTER
-            setPadding(0, 32, 0, 32)
+            setPadding(0, 24, 0, 24)
+        }
+
+        detectionStatus = TextView(this).apply {
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 24)
+            text = "กำลังรอข้อมูลตรวจจับ..."
         }
 
         val accessibilityButton = Button(this).apply {
@@ -65,6 +99,7 @@ class MainActivity : Activity() {
 
         layout.addView(title)
         layout.addView(status)
+        layout.addView(detectionStatus)
         layout.addView(accessibilityButton)
         layout.addView(captureButton)
 
@@ -106,7 +141,13 @@ class MainActivity : Activity() {
         super.onResume()
         if (::status.isInitialized) {
             updateStatus()
+            handler.post(refreshResults)
         }
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(refreshResults)
+        super.onPause()
     }
 
     private fun updateStatus() {
