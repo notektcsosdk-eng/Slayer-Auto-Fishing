@@ -21,6 +21,10 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 class ScreenCaptureService : Service() {
 
@@ -34,7 +38,6 @@ class ScreenCaptureService : Service() {
 
     private val channelId = "screen_capture"
     private val notificationId = 1001
-
     private val predictionTime = 0.25f
 
     private data class CircleResult(
@@ -53,6 +56,14 @@ class ScreenCaptureService : Service() {
         val predictedX: Float,
         val predictedY: Float,
         val predictedRadius: Float
+    )
+
+    private data class RingEdgeResult(
+        val blueInnerRadius: Float,
+        val yellowOuterRadius: Float,
+        val gap: Float,
+        val confidence: Int,
+        val valid: Boolean
     )
 
     private var previousBlueX = 0f
@@ -247,6 +258,16 @@ class ScreenCaptureService : Service() {
             step
         )
 
+        val edgeResult = measureRingEdges(
+            blueMask,
+            yellowMask,
+            gridWidth,
+            gridHeight,
+            step,
+            blueCircle,
+            yellowCircle
+        )
+
         val blueMotion = calculateBlueMotion(
             blueCircle,
             now
@@ -291,15 +312,24 @@ class ScreenCaptureService : Service() {
             .putFloat("yellow_predicted_y", yellowMotion.predictedY)
             .putFloat("yellow_predicted_radius", yellowMotion.predictedRadius)
 
+            .putFloat("blue_inner_radius", edgeResult.blueInnerRadius)
+            .putFloat("yellow_outer_radius", edgeResult.yellowOuterRadius)
+            .putFloat("edge_gap", edgeResult.gap)
+            .putInt("edge_confidence", edgeResult.confidence)
+            .putBoolean("edge_valid", edgeResult.valid)
+
             .putLong("last_analysis_time", now)
             .apply()
 
         Log.i(
             "FishingDetector",
             "ฟ้า speed=${blueMotion.speed} " +
-            "คาดการณ์=${blueMotion.predictedX},${blueMotion.predictedY} | " +
             "เหลือง speed=${yellowMotion.speed} " +
-            "ขนาดเปลี่ยน=${yellowMotion.radiusSpeed}"
+            "ขอบฟ้าด้านใน=${edgeResult.blueInnerRadius} " +
+            "ขอบเหลืองด้านนอก=${edgeResult.yellowOuterRadius} " +
+            "ระยะห่าง=${edgeResult.gap} " +
+            "ความเชื่อมั่น=${edgeResult.confidence}% " +
+            "ใช้ได้=${edgeResult.valid}"
         )
 
         if (now - lastNotificationTime >= 1000) {
@@ -317,8 +347,138 @@ class ScreenCaptureService : Service() {
                 "ไม่พบวงเหลือง"
             }
 
-            updateNotification("$blueText | $yellowText")
+            val edgeText = if (edgeResult.valid) {
+                "ช่องว่าง ${edgeResult.gap.toInt()} px"
+            } else {
+                "ยังวัดขอบไม่ชัด"
+            }
+
+            updateNotification(
+                "$blueText | $yellowText | $edgeText"
+            )
         }
+    }
+
+    private fun measureRingEdges(
+        blueMask: BooleanArray,
+        yellowMask: BooleanArray,
+        width: Int,
+        height: Int,
+        step: Int,
+        blue: CircleResult,
+        yellow: CircleResult
+    ): RingEdgeResult {
+
+        if (!blue.found || !yellow.found) {
+            return RingEdgeResult(0f, 0f, 0f, 0, false)
+        }
+
+        val centerX = (blue.centerX + yellow.centerX) / 2f
+        val centerY = (blue.centerY + yellow.centerY) / 2f
+
+        val blueInnerValues = mutableListOf<Float>()
+        val yellowOuterValues = mutableListOf<Float>()
+
+        val screenWidth = width * step
+        val screenHeight = height * step
+        val maxRadius = sqrt(
+            screenWidth.toFloat() * screenWidth +
+            screenHeight.toFloat() * screenHeight
+        ) / 2f
+
+        for (angle in 0 until 360) {
+            val radians = Math.toRadians(angle.toDouble())
+            val dx = cos(radians).toFloat()
+            val dy = sin(radians).toFloat()
+
+            var radius = 12f
+            var blueRunStart = -1f
+            var blueRunLength = 0
+            var yellowRunEnd = -1f
+            var yellowRunLength = 0
+            var foundBlue = false
+            var foundYellow = false
+
+            while (radius <= maxRadius) {
+                val px = centerX + dx * radius
+                val py = centerY + dy * radius
+
+                val gx = (px / step).toInt()
+                val gy = (py / step).toInt()
+
+                if (gx !in 0 until width ||
+                    gy !in 0 until height) {
+                    radius += step.toFloat()
+                    continue
+                }
+
+                val index = gy * width + gx
+
+                if (!foundBlue) {
+                    if (blueMask[index]) {
+                        if (blueRunLength == 0) {
+                            blueRunStart = radius
+                        }
+                        blueRunLength++
+                    } else {
+                        if (blueRunLength >= 2) {
+                            blueInnerValues.add(blueRunStart)
+                            foundBlue = true
+                        }
+                        blueRunLength = 0
+                    }
+                }
+
+                if (!foundYellow) {
+                    if (yellowMask[index]) {
+                        yellowRunLength++
+                        yellowRunEnd = radius
+                    } else {
+                        if (yellowRunLength >= 2) {
+                            yellowOuterValues.add(yellowRunEnd)
+                            foundYellow = true
+                        }
+                        yellowRunLength = 0
+                    }
+                }
+
+                radius += step.toFloat()
+            }
+
+            if (!foundBlue && blueRunLength >= 2) {
+                blueInnerValues.add(blueRunStart)
+            }
+
+            if (!foundYellow && yellowRunLength >= 2) {
+                yellowOuterValues.add(yellowRunEnd)
+            }
+        }
+
+        fun median(values: List<Float>): Float {
+            if (values.isEmpty()) return 0f
+            val sorted = values.sorted()
+            return sorted[sorted.size / 2]
+        }
+
+        val blueInner = median(blueInnerValues)
+        val yellowOuter = median(yellowOuterValues)
+
+        val confidence = min(
+            blueInnerValues.size,
+            yellowOuterValues.size
+        ) * 100 / 360
+
+        val valid =
+            blueInnerValues.size >= 30 &&
+            yellowOuterValues.size >= 30
+
+        return RingEdgeResult(
+            blueInnerRadius = blueInner,
+            yellowOuterRadius = yellowOuter,
+            gap = blueInner - yellowOuter,
+            confidence = confidence,
+            valid = valid
+        )
     }
 
     private fun calculateBlueMotion(
@@ -347,7 +507,7 @@ class ScreenCaptureService : Service() {
             hasPreviousBlue = false
         }
 
-        val speed = kotlin.math.sqrt(vx * vx + vy * vy)
+        val speed = sqrt(vx * vx + vy * vy)
 
         return MotionResult(
             velocityX = vx,
@@ -390,7 +550,7 @@ class ScreenCaptureService : Service() {
             hasPreviousYellow = false
         }
 
-        val speed = kotlin.math.sqrt(vx * vx + vy * vy)
+        val speed = sqrt(vx * vx + vy * vy)
 
         val predictedRadius = (
             circle.radius + radiusSpeed * predictionTime
