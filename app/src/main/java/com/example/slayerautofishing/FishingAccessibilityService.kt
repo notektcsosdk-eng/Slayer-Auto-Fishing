@@ -4,13 +4,20 @@ package com.example.slayerautofishing
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 
 class FishingAccessibilityService : AccessibilityService() {
 
     private var isHolding = false
+    private var gesturePending = false
+    private var releaseRequested = false
+
     private var currentX = 0f
     private var currentY = 0f
+
+    private var currentStroke:
+        GestureDescription.StrokeDescription? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
@@ -19,7 +26,8 @@ class FishingAccessibilityService : AccessibilityService() {
     }
 
     fun holdScreen(x: Float, y: Float) {
-        if (isHolding) return
+        if (Build.VERSION.SDK_INT < 26) return
+        if (isHolding || gesturePending) return
 
         currentX = x
         currentY = y
@@ -31,7 +39,7 @@ class FishingAccessibilityService : AccessibilityService() {
         val stroke = GestureDescription.StrokeDescription(
             path,
             0,
-            60,
+            100,
             true
         )
 
@@ -39,59 +47,108 @@ class FishingAccessibilityService : AccessibilityService() {
             .addStroke(stroke)
             .build()
 
-        isHolding = dispatchGesture(
+        gesturePending = true
+
+        val accepted = dispatchGesture(
             gesture,
             object : GestureResultCallback() {
+
                 override fun onCompleted(
                     gestureDescription: GestureDescription?
                 ) {
-                    isHolding = true
+                    gesturePending = false
+
+                    if (releaseRequested) {
+                        releaseRequested = false
+                        dispatchRelease()
+                    }
                 }
 
                 override fun onCancelled(
                     gestureDescription: GestureDescription?
                 ) {
-                    isHolding = false
+                    resetHold()
                 }
             },
             null
         )
+
+        if (accepted) {
+            currentStroke = stroke
+            isHolding = true
+        } else {
+            resetHold()
+        }
     }
 
     fun releaseScreen() {
         if (!isHolding) return
 
+        if (gesturePending) {
+            releaseRequested = true
+            return
+        }
+
+        dispatchRelease()
+    }
+
+    private fun dispatchRelease() {
+        if (Build.VERSION.SDK_INT < 26) {
+            resetHold()
+            return
+        }
+
+        val stroke = currentStroke
+
+        if (stroke == null) {
+            resetHold()
+            return
+        }
+
         val path = Path().apply {
             moveTo(currentX, currentY)
         }
 
-        val gesture = GestureDescription.Builder()
-            .addStroke(
-                GestureDescription.StrokeDescription(
-                    path,
-                    0,
-                    60
-                )
+        val finalStroke = try {
+            stroke.continueStroke(
+                path,
+                0,
+                100,
+                false
             )
+        } catch (e: Exception) {
+            resetHold()
+            return
+        }
+
+        val gesture = GestureDescription.Builder()
+            .addStroke(finalStroke)
             .build()
 
-        dispatchGesture(
+        gesturePending = true
+
+        val accepted = dispatchGesture(
             gesture,
             object : GestureResultCallback() {
+
                 override fun onCompleted(
                     gestureDescription: GestureDescription?
                 ) {
-                    isHolding = false
+                    resetHold()
                 }
 
                 override fun onCancelled(
                     gestureDescription: GestureDescription?
                 ) {
-                    isHolding = false
+                    resetHold()
                 }
             },
             null
         )
+
+        if (!accepted) {
+            resetHold()
+        }
     }
 
     fun tapScreen(x: Float, y: Float) {
@@ -99,6 +156,8 @@ class FishingAccessibilityService : AccessibilityService() {
             releaseScreen()
             return
         }
+
+        if (gesturePending) return
 
         val path = Path().apply {
             moveTo(x, y)
@@ -115,5 +174,17 @@ class FishingAccessibilityService : AccessibilityService() {
             .build()
 
         dispatchGesture(gesture, null, null)
+    }
+
+    private fun resetHold() {
+        isHolding = false
+        gesturePending = false
+        releaseRequested = false
+        currentStroke = null
+    }
+
+    override fun onDestroy() {
+        releaseScreen()
+        super.onDestroy()
     }
 }
