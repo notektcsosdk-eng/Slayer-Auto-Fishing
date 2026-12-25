@@ -30,6 +30,10 @@ class ScreenCaptureService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var lastAnalysisTime = 0L
+    private var lastNotificationTime = 0L
+
+    private val channelId = "screen_capture"
+    private val notificationId = 1001
 
     private val projectionCallback =
         object : MediaProjection.Callback() {
@@ -65,7 +69,7 @@ class ScreenCaptureService : Service() {
                 return START_NOT_STICKY
             }
 
-            createNotification()
+            createNotification("กำลังเริ่มอ่านภาพหน้าจอ")
 
             val manager = getSystemService(
                 MEDIA_PROJECTION_SERVICE
@@ -137,7 +141,6 @@ class ScreenCaptureService : Service() {
     private fun analyzeImage(image: Image) {
         val now = SystemClock.elapsedRealtime()
 
-        // วิเคราะห์ไม่เกินประมาณ 5 ครั้งต่อวินาที
         if (now - lastAnalysisTime < 200) return
         lastAnalysisTime = now
 
@@ -149,24 +152,8 @@ class ScreenCaptureService : Service() {
         var blueCount = 0
         var yellowCount = 0
 
-        var blueMinX = image.width
-        var blueMinY = image.height
-        var blueMaxX = 0
-        var blueMaxY = 0
-        var blueSumX = 0L
-        var blueSumY = 0L
-
-        var yellowMinX = image.width
-        var yellowMinY = image.height
-        var yellowMaxX = 0
-        var yellowMaxY = 0
-        var yellowSumX = 0L
-        var yellowSumY = 0L
-
-        val step = 3
-
-        for (y in 0 until image.height step step) {
-            for (x in 0 until image.width step step) {
+        for (y in 0 until image.height step 6) {
+            for (x in 0 until image.width step 6) {
                 val index = y * rowStride + x * pixelStride
 
                 if (index + 2 >= buffer.limit()) continue
@@ -186,55 +173,34 @@ class ScreenCaptureService : Service() {
                     blue < 130 &&
                     red > blue * 1.4
 
-                if (isBlue) {
-                    blueCount++
-                    blueSumX += x
-                    blueSumY += y
-                    blueMinX = minOf(blueMinX, x)
-                    blueMinY = minOf(blueMinY, y)
-                    blueMaxX = maxOf(blueMaxX, x)
-                    blueMaxY = maxOf(blueMaxY, y)
-                }
-
-                if (isYellow) {
-                    yellowCount++
-                    yellowSumX += x
-                    yellowSumY += y
-                    yellowMinX = minOf(yellowMinX, x)
-                    yellowMinY = minOf(yellowMinY, y)
-                    yellowMaxX = maxOf(yellowMaxX, x)
-                    yellowMaxY = maxOf(yellowMaxY, y)
-                }
+                if (isBlue) blueCount++
+                if (isYellow) yellowCount++
             }
-        }
-
-        val blueResult = if (blueCount > 0) {
-            val centerX = blueSumX / blueCount
-            val centerY = blueSumY / blueCount
-            "ฟ้า: จุด=$blueCount ศูนย์กลาง=($centerX,$centerY) " +
-                "ขอบ=[$blueMinX,$blueMinY - $blueMaxX,$blueMaxY]"
-        } else {
-            "ฟ้า: ไม่พบ"
-        }
-
-        val yellowResult = if (yellowCount > 0) {
-            val centerX = yellowSumX / yellowCount
-            val centerY = yellowSumY / yellowCount
-            "เหลือง: จุด=$yellowCount ศูนย์กลาง=($centerX,$centerY) " +
-                "ขอบ=[$yellowMinX,$yellowMinY - $yellowMaxX,$yellowMaxY]"
-        } else {
-            "เหลือง: ไม่พบ"
         }
 
         Log.i(
             "FishingDetector",
-            "$blueResult | $yellowResult"
+            "ฟ้า=$blueCount จุด, เหลือง=$yellowCount จุด"
         )
+
+        if (now - lastNotificationTime >= 1000) {
+            lastNotificationTime = now
+
+            val blueText =
+                if (blueCount > 0) "พบ $blueCount จุด"
+                else "ไม่พบ"
+
+            val yellowText =
+                if (yellowCount > 0) "พบ $yellowCount จุด"
+                else "ไม่พบ"
+
+            updateNotification(
+                "ฟ้า: $blueText | เหลือง: $yellowText"
+            )
+        }
     }
 
-    private fun createNotification() {
-        val channelId = "screen_capture"
-
+    private fun createNotification(message: String) {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
                 channelId,
@@ -246,27 +212,42 @@ class ScreenCaptureService : Service() {
                 .createNotificationChannel(channel)
         }
 
+        val notification = buildNotification(message)
+
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(
+                notificationId,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(notificationId, notification)
+        }
+    }
+
+    private fun buildNotification(message: String): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, channelId)
         } else {
             Notification.Builder(this)
         }
 
-        val notification = builder
+        return builder
             .setContentTitle("Slayer Auto Fishing")
-            .setContentText("กำลังอ่านและตรวจจับสีบนหน้าจอ")
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .build()
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(
-                1001,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            .setContentText(message)
+            .setStyle(
+                Notification.BigTextStyle().bigText(message)
             )
-        } else {
-            startForeground(1001, notification)
-        }
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun updateNotification(message: String) {
+        val notification = buildNotification(message)
+
+        getSystemService(NotificationManager::class.java)
+            .notify(notificationId, notification)
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
