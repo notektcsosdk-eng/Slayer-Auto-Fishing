@@ -1,6 +1,7 @@
 
 package com.example.slayerautofishing
 
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,6 +27,15 @@ class ScreenCaptureService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
 
+    private val projectionCallback =
+        object : MediaProjection.Callback() {
+
+            override fun onStop() {
+                releaseCapture(false)
+                stopSelf()
+            }
+        }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(
@@ -35,8 +45,6 @@ class ScreenCaptureService : Service() {
     ): Int {
 
         try {
-            createNotification()
-
             val resultCode =
                 intent?.getIntExtra("resultCode", 0) ?: 0
 
@@ -50,10 +58,12 @@ class ScreenCaptureService : Service() {
                 intent?.getParcelableExtra<Intent>("data")
             }
 
-            if (resultCode != RESULT_OK || data == null) {
+            if (resultCode != Activity.RESULT_OK || data == null) {
                 stopSelf()
                 return START_NOT_STICKY
             }
+
+            createNotification()
 
             val manager = getSystemService(
                 MEDIA_PROJECTION_SERVICE
@@ -65,6 +75,7 @@ class ScreenCaptureService : Service() {
             )
 
             val metrics = resources.displayMetrics
+
             val width = metrics.widthPixels
             val height = metrics.heightPixels
             val density = metrics.densityDpi
@@ -77,12 +88,7 @@ class ScreenCaptureService : Service() {
             )
 
             projection?.registerCallback(
-                object : MediaProjection.Callback() {
-                    override fun onStop() {
-                        releaseCapture()
-                        stopSelf()
-                    }
-                },
+                projectionCallback,
                 handler
             )
 
@@ -105,8 +111,13 @@ class ScreenCaptureService : Service() {
                 handler
             )
 
+            if (virtualDisplay == null) {
+                releaseCapture(true)
+                stopSelf()
+            }
+
         } catch (e: Exception) {
-            releaseCapture()
+            releaseCapture(true)
             stopSelf()
         }
 
@@ -127,11 +138,13 @@ class ScreenCaptureService : Service() {
                 .createNotificationChannel(channel)
         }
 
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, channelId)
         } else {
             Notification.Builder(this)
         }
+
+        val notification = builder
             .setContentTitle("Slayer Auto Fishing")
             .setContentText("กำลังจับภาพหน้าจอ")
             .setSmallIcon(android.R.drawable.ic_menu_view)
@@ -148,30 +161,31 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    private fun releaseCapture() {
+    private fun releaseCapture(stopProjection: Boolean) {
+        imageReader?.setOnImageAvailableListener(null, null)
+
         virtualDisplay?.release()
         virtualDisplay = null
 
-        imageReader?.setOnImageAvailableListener(null, null)
         imageReader?.close()
         imageReader = null
 
-        projection?.unregisterCallback(
-            callback
-        )
-        projection?.stop()
+        val currentProjection = projection
         projection = null
-    }
 
-    private val callback = object : MediaProjection.Callback() {
-        override fun onStop() {
-            releaseCapture()
-            stopSelf()
+        if (currentProjection != null) {
+            currentProjection.unregisterCallback(
+                projectionCallback
+            )
+
+            if (stopProjection) {
+                currentProjection.stop()
+            }
         }
     }
 
     override fun onDestroy() {
-        releaseCapture()
+        releaseCapture(true)
         super.onDestroy()
     }
 }
