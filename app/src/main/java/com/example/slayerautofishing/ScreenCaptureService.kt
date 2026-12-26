@@ -86,6 +86,13 @@ class ScreenCaptureService : Service() {
     private var previousYellowTime = 0L
     private var hasPreviousYellow = false
 
+    // เก็บภาพความสว่างเฟรมก่อนหน้าเพื่อทดลองตรวจจับการเคลื่อนไหว
+    private var previousLuma = ByteArray(0)
+    private var hasPreviousFrame = false
+    private var previousMotionX = 0f
+    private var previousMotionY = 0f
+    private var hasPreviousMotion = false
+
     private val projectionCallback =
         object : MediaProjection.Callback() {
             override fun onStop() {
@@ -228,6 +235,12 @@ class ScreenCaptureService : Service() {
 
         val blueMask = BooleanArray(total)
         val yellowMask = BooleanArray(total)
+        val motionMask = BooleanArray(total)
+        if (previousLuma.size != total) {
+            previousLuma = ByteArray(total)
+            hasPreviousFrame = false
+        }
+        var motionCount = 0
 
         // อ่านค่าตำแหน่งและขนาดวงแหวน
         val prefs = getSharedPreferences(
@@ -292,8 +305,6 @@ class ScreenCaptureService : Service() {
                     distanceSquared >= innerSquared &&
                     distanceSquared <= outerSquared
 
-                if (!inDetectionZone) continue
-
                 val index = y * rowStride + x * pixelStride
 
                 if (index + 2 >= buffer.limit()) continue
@@ -301,6 +312,19 @@ class ScreenCaptureService : Service() {
                 val red = buffer.get(index).toInt() and 0xFF
                 val green = buffer.get(index + 1).toInt() and 0xFF
                 val blue = buffer.get(index + 2).toInt() and 0xFF
+
+                // เปรียบเทียบความสว่างกับเฟรมก่อนหน้า เฉพาะในเขตวงแหวน
+                val luma = (red * 30 + green * 59 + blue * 11) / 100
+                if (inDetectionZone && hasPreviousFrame) {
+                    val difference = kotlin.math.abs(luma - (previousLuma[position].toInt() and 0xFF))
+                    if (difference >= 25) {
+                        motionMask[position] = true
+                        motionCount++
+                    }
+                }
+                previousLuma[position] = luma.toByte()
+
+                if (!inDetectionZone) continue
 
                 val isBlue =
                     blue > 110 &&
@@ -323,6 +347,25 @@ class ScreenCaptureService : Service() {
                     yellowCount++
                 }
             }
+        }
+
+        hasPreviousFrame = ringReady
+
+        val motionCircle = findLargestGroup(
+            motionMask,
+            gridWidth,
+            gridHeight,
+            step,
+            previousMotionX,
+            previousMotionY,
+            hasPreviousMotion
+        )
+        if (motionCircle.found) {
+            previousMotionX = motionCircle.centerX
+            previousMotionY = motionCircle.centerY
+            hasPreviousMotion = true
+        } else {
+            hasPreviousMotion = false
         }
 
         val blueCircle = findLargestGroup(
@@ -362,6 +405,11 @@ class ScreenCaptureService : Service() {
         prefs.edit()
             .putInt("blue_count", blueCount)
             .putInt("yellow_count", yellowCount)
+            .putInt("motion_count", motionCount)
+            .putBoolean("motion_found", motionCircle.found)
+            .putFloat("motion_center_x", motionCircle.centerX)
+            .putFloat("motion_center_y", motionCircle.centerY)
+            .putFloat("motion_radius", motionCircle.radius)
 
             .putBoolean("blue_found", blueCircle.found)
             .putBoolean("yellow_found", yellowCircle.found)
@@ -407,6 +455,7 @@ class ScreenCaptureService : Service() {
         Log.i(
             "FishingDetector",
             "วงแหวนพร้อม=$ringReady " +
+            "เคลื่อนไหว=$motionCount พบ=${motionCircle.found} " +
             "ฟ้า=${blueMotion.speed} " +
             "เหลือง=${yellowMotion.speed} " +
             "ขอบฟ้า=${edgeResult.blueInnerRadius} " +
