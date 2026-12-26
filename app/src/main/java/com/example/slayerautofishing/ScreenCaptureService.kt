@@ -570,7 +570,7 @@ class ScreenCaptureService : Service() {
             val maxY = minOf(height - 1, yellowY + searchCells)
 
             for (blueY in minY..maxY) {
-                val dy = (blueY - yellowY) * step
+                val dy = (blueY - yellowY) * step.toFloat()
                 val dySquared = dy * dy
 
                 if (dySquared > nearestSquared) continue
@@ -579,7 +579,7 @@ class ScreenCaptureService : Service() {
                     val blueIndex = blueY * width + blueX
                     if (!blueMask[blueIndex]) continue
 
-                    val dx = (blueX - yellowX) * step
+                    val dx = (blueX - yellowX) * step.toFloat()
                     val distanceSquared = dx * dx + dySquared
 
                     if (distanceSquared < nearestSquared) {
