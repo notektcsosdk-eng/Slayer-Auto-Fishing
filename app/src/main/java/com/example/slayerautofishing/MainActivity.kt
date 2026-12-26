@@ -87,11 +87,11 @@ class MainActivity : Activity() {
                     "X: ${yellowPredictedX.toInt()}  Y: ${yellowPredictedY.toInt()}\n" +
                     "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\n\n" +
                     "========== การวัดขอบวงแหวน ==========\n" +
-                    "ขอบด้านในวงฟ้า: ${blueInnerRadius.toInt()} px\n" +
-                    "ขอบด้านนอกวงเหลือง: ${yellowOuterRadius.toInt()} px\n" +
-                    "ระยะห่างระหว่างขอบ: ${edgeGap.toInt()} px\n" +
-                    "ความเชื่อมั่น: $edgeConfidence%\n" +
-                    "สถานะการวัด: ${if (edgeValid) "วัดได้" else "ยังวัดไม่ชัด"}\n\n" +
+                    "รัศมีขอบด้านในวงฟ้า: ยังไม่ได้คำนวณ\n" +
+                    "รัศมีขอบด้านนอกวงเหลือง: ยังไม่ได้คำนวณ\n" +
+                    "ระยะใกล้สุดระหว่างจุดสีฟ้า-เหลือง: ${if (edgeValid) "${edgeGap.toInt()} px" else "ยังวัดไม่ได้"}\n" +
+                    "สัดส่วนจุดเหลืองที่พบจุดฟ้าใกล้เคียง: ${if (edgeValid) "$edgeConfidence%" else "ยังวัดไม่ได้"}\n" +
+                    "สถานะการวัด: ${if (edgeValid) "มีข้อมูลระยะใกล้สุด" else "ยังวัดไม่ชัด"}\n\n" +
                     "อัปเดตข้อมูลทุก 0.5 วินาที"
             }
 
