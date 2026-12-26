@@ -541,119 +541,75 @@ class ScreenCaptureService : Service() {
             return RingEdgeResult(0f, 0f, 0f, 0, false)
         }
 
-        // ใช้จุดศูนย์กลางของวงแหวนสีน้ำเงินเป็นจุดอ้างอิงร่วม
-        // ห้ามใช้จุดศูนย์กลางกลุ่มสีเหลือง เพราะสีเหลืองอาจเป็นเพียงส่วนโค้งของวง
-        val centerX = blue.centerX
-        val centerY = blue.centerY
+        // วัดระยะจากพิกเซลสีเหลืองไปยังพิกเซลสีฟ้าที่ใกล้ที่สุด
+        // ไม่ใช้จุดศูนย์กลางของกลุ่มสี เพราะกลุ่มสีอาจเป็นเพียงส่วนโค้ง
+        val maxDistancePx = 80f
+        val maxDistanceSquared = maxDistancePx * maxDistancePx
+        val searchCells = (maxDistancePx / step).toInt()
+        val yellowIndexes = ArrayList<Int>()
 
-        val blueInnerValues = mutableListOf<Float>()
-        val yellowOuterValues = mutableListOf<Float>()
+        for (i in yellowMask.indices) {
+            if (yellowMask[i]) yellowIndexes.add(i)
+        }
 
-        val screenWidth = width * step
-        val screenHeight = height * step
-        val maxRadius = min(screenWidth, screenHeight) / 2f
+        if (yellowIndexes.isEmpty()) {
+            return RingEdgeResult(0f, 0f, 0f, 0, false)
+        }
 
-        for (angle in 0 until 360) {
-            val radians = Math.toRadians(angle.toDouble())
-            val dx = cos(radians).toFloat()
-            val dy = sin(radians).toFloat()
+        val nearestDistances = ArrayList<Float>()
+        var matchedCount = 0
 
-            var radius = 8f
+        for (yellowIndex in yellowIndexes) {
+            val yellowX = yellowIndex % width
+            val yellowY = yellowIndex / width
+            var nearestSquared = maxDistanceSquared
 
-            var yellowRun = 0
-            var yellowEnd = -1f
-            var yellowFound = false
+            val minX = maxOf(0, yellowX - searchCells)
+            val maxX = minOf(width - 1, yellowX + searchCells)
+            val minY = maxOf(0, yellowY - searchCells)
+            val maxY = minOf(height - 1, yellowY + searchCells)
 
-            var blueRun = 0
-            var blueStart = -1f
-            var blueFound = false
+            for (blueY in minY..maxY) {
+                val dy = (blueY - yellowY) * step
+                val dySquared = dy * dy
 
-            while (radius <= maxRadius) {
-                val px = centerX + dx * radius
-                val py = centerY + dy * radius
+                if (dySquared > nearestSquared) continue
 
-                val gx = (px / step).toInt()
-                val gy = (py / step).toInt()
+                for (blueX in minX..maxX) {
+                    val blueIndex = blueY * width + blueX
+                    if (!blueMask[blueIndex]) continue
 
-                if (gx !in 0 until width || gy !in 0 until height) {
-                    radius += step.toFloat()
-                    continue
-                }
+                    val dx = (blueX - yellowX) * step
+                    val distanceSquared = dx * dx + dySquared
 
-                val index = gy * width + gx
-
-                if (!yellowFound) {
-                    if (yellowMask[index]) {
-                        yellowRun++
-                        yellowEnd = radius
-                    } else {
-                        if (yellowRun >= 2) {
-                            yellowFound = true
-                        }
-                        yellowRun = 0
-                    }
-                } else if (!blueFound) {
-                    if (blueMask[index]) {
-                        if (blueRun == 0) {
-                            blueStart = radius
-                        }
-                        blueRun++
-                    } else {
-                        if (blueRun >= 2) {
-                            blueFound = true
-                        }
-                        blueRun = 0
+                    if (distanceSquared < nearestSquared) {
+                        nearestSquared = distanceSquared
                     }
                 }
-
-                if (yellowFound && blueFound) break
-
-                radius += step.toFloat()
             }
 
-            if (!yellowFound && yellowRun >= 2) {
-                yellowFound = true
-            }
-
-            if (!blueFound && blueRun >= 2) {
-                blueFound = true
-            }
-
-            if (yellowFound && blueFound &&
-                yellowEnd > 0f && blueStart > 0f &&
-                blueStart >= yellowEnd
-            ) {
-                yellowOuterValues.add(yellowEnd)
-                blueInnerValues.add(blueStart)
+            if (nearestSquared < maxDistanceSquared) {
+                matchedCount++
+                nearestDistances.add(sqrt(nearestSquared.toFloat()))
             }
         }
 
-        fun median(values: List<Float>): Float {
-            if (values.isEmpty()) return 0f
-            val sorted = values.sorted()
-            return sorted[sorted.size / 2]
+        if (nearestDistances.isEmpty()) {
+            return RingEdgeResult(0f, 0f, 0f, 0, false)
         }
 
-        val matchedRays = min(
-            blueInnerValues.size,
-            yellowOuterValues.size
-        )
+        // ใช้ค่ามัธยฐานเพื่อลดผลจากจุดสีรบกวน
+        val sortedDistances = nearestDistances.sorted()
+        val medianGap = sortedDistances[sortedDistances.size / 2]
+        val confidence = matchedCount * 100 / yellowIndexes.size
 
-        val blueInner = median(blueInnerValues)
-        val yellowOuter = median(yellowOuterValues)
-
-        val confidence = matchedRays * 100 / 360
-
-        val valid =
-            matchedRays >= 30 &&
-            blueInner > 0f &&
-            yellowOuter > 0f &&
-            blueInner >= yellowOuter
+        // ต้องมีตัวอย่างเพียงพอและมีสัดส่วนการจับคู่ขั้นต่ำ
+        val valid = matchedCount >= 20 && confidence >= 20
 
         return RingEdgeResult(
-            blueInnerRadius = blueInner,
-            yellowOuterRadius = yellowOuter,
-            gap = if (valid) blueInner - yellowOuter else 0f,
+            blueInnerRadius = 0f,
+            yellowOuterRadius = 0f,
+            gap = if (valid) medianGap else 0f,
             confidence = if (valid) confidence else 0,
             valid = valid
         )
