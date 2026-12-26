@@ -317,29 +317,25 @@ val density = metrics.densityDpi
             }
         }
 
-        val blueCircle = findLargestGroup(
-            blueMask,
-            gridWidth,
-            gridHeight,
-            step
-        )
+val blueCircle = findLargestGroup(
+    blueMask,
+    gridWidth,
+    gridHeight,
+    step,
+    previousBlueX,
+    previousBlueY,
+    hasPreviousBlue
+)
 
-        val yellowCircle = findLargestGroup(
-            yellowMask,
-            gridWidth,
-            gridHeight,
-            step
-        )
-
-        val edgeResult = measureRingEdges(
-            blueMask,
-            yellowMask,
-            gridWidth,
-            gridHeight,
-            step,
-            blueCircle,
-            yellowCircle
-        )
+val yellowCircle = findLargestGroup(
+    yellowMask,
+    gridWidth,
+    gridHeight,
+    step,
+    previousYellowX,
+    previousYellowY,
+    hasPreviousYellow
+) 
 
         val blueMotion = calculateBlueMotion(blueCircle, now)
         val yellowMotion = calculateYellowMotion(yellowCircle, now)
