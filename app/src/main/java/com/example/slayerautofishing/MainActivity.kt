@@ -64,6 +64,7 @@ class MainActivity : Activity() {
                 val edgeConfidence = prefs.getInt("edge_confidence", 0)
                 val edgeValid = prefs.getBoolean("edge_valid", false)
                 val motionCount = prefs.getInt("motion_count", 0)
+                val motionTargetCount = prefs.getInt("motion_target_count", 0)
                 val motionFound = prefs.getBoolean("motion_found", false)
                 val motionX = prefs.getFloat("motion_center_x", 0f)
                 val motionY = prefs.getFloat("motion_center_y", 0f)
@@ -98,8 +99,9 @@ class MainActivity : Activity() {
                     "สัดส่วนจุดเหลืองที่พบจุดฟ้าใกล้เคียง: ${if (edgeValid) "$edgeConfidence%" else "ยังวัดไม่ได้"}\n" +
                     "สถานะการวัด: ${if (edgeValid) "มีข้อมูลระยะใกล้สุด" else "ยังวัดไม่ชัด"}\n\n" +
                     "========== ทดลองจับการเคลื่อนไหว ==========\n" +
-                    "จำนวนจุดที่เปลี่ยนแปลง: $motionCount\n" +
-                    "พบกลุ่มเคลื่อนไหว: ${if (motionFound) "พบ" else "ไม่พบ"}\n" +
+                    "จุดที่เปลี่ยนแปลงทั้งหมดในวง: $motionCount\n" +
+                    "จุดเคลื่อนไหวใกล้วงเหลือง: $motionTargetCount\n" +
+                    "พบกลุ่มเคลื่อนไหวของวงเหลือง: ${if (motionFound) "พบ" else "ไม่พบ"}\n" +
                     "ตำแหน่งกลุ่ม: X ${motionX.toInt()}  Y ${motionY.toInt()}\n" +
                     "ขนาดกลุ่มโดยประมาณ: ${motionRadius.toInt()} px\n\n" +
                     "อัปเดตข้อมูลทุก 0.5 วินาที"
