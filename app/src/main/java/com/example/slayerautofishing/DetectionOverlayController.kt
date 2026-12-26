@@ -220,16 +220,16 @@ class DetectionOverlayController(
     }
 
     private fun saveSettings() {
-        prefs.edit()
-            .putFloat("ring_center_x", centerX)
-            .putFloat("ring_center_y", centerY)
-            .putFloat("ring_inner_radius", innerRadius)
-            .putFloat("ring_outer_radius", outerRadius)
-            .putBoolean("ring_enabled", true)
-            .putInt("ring_screen_width", screenWidth)
-            .putInt("ring_screen_height", screenHeight)
-            .apply()
-    }
+    prefs.edit()
+        .putFloat("ring_center_x", centerX)
+        .putFloat("ring_center_y", centerY)
+        .putFloat("ring_inner_radius", innerRadius)
+        .putFloat("ring_outer_radius", outerRadius)
+        .putInt("ring_screen_width", screenWidth)
+        .putInt("ring_screen_height", screenHeight)
+        .putBoolean("ring_enabled", true)
+        .apply()
+}
 
     fun hide() {
         try {
