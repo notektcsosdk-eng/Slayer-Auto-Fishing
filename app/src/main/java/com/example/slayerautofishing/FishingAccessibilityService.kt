@@ -1,3 +1,4 @@
+
 package com.example.slayerautofishing
 
 import android.accessibilityservice.AccessibilityService
@@ -23,9 +24,14 @@ class FishingAccessibilityService : AccessibilityService() {
     private var touchX = 0f
     private var touchY = 0f
 
+    private var detectionOverlay: DetectionOverlayController? = null
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+
+        detectionOverlay = DetectionOverlayController(this)
+        detectionOverlay?.show()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -185,6 +191,9 @@ class FishingAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         releaseScreen()
+
+        detectionOverlay?.hide()
+        detectionOverlay = null
 
         if (instance === this) {
             instance = null
