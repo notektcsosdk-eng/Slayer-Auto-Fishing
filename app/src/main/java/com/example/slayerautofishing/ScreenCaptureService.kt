@@ -121,7 +121,16 @@ class ScreenCaptureService : Service() {
                 return START_NOT_STICKY
             }
 
-            createNotification("กำลังอ่านภาพหน้าจอ")
+            val notification = createNotification("กำลังอ่านภาพหน้าจอ")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    notificationId,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                )
+            } else {
+                startForeground(notificationId, notification)
+            }
 
             val manager = getSystemService(
                 MEDIA_PROJECTION_SERVICE
