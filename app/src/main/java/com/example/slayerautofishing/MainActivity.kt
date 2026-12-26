@@ -1,3 +1,4 @@
+
 package com.example.slayerautofishing
 
 import android.app.Activity
@@ -37,7 +38,6 @@ class MainActivity : Activity() {
                 val yellowCount = prefs.getInt("yellow_count", 0)
                 val blueFound = prefs.getBoolean("blue_found", false)
                 val yellowFound = prefs.getBoolean("yellow_found", false)
-
                 val blueX = prefs.getFloat("blue_center_x", 0f)
                 val blueY = prefs.getFloat("blue_center_y", 0f)
                 val blueRadius = prefs.getFloat("blue_radius", 0f)
@@ -45,13 +45,11 @@ class MainActivity : Activity() {
                 val yellowX = prefs.getFloat("yellow_center_x", 0f)
                 val yellowY = prefs.getFloat("yellow_center_y", 0f)
                 val yellowRadius = prefs.getFloat("yellow_radius", 0f)
-
                 val blueVelocityX = prefs.getFloat("blue_velocity_x", 0f)
                 val blueVelocityY = prefs.getFloat("blue_velocity_y", 0f)
                 val blueSpeed = prefs.getFloat("blue_speed", 0f)
                 val bluePredictedX = prefs.getFloat("blue_predicted_x", 0f)
                 val bluePredictedY = prefs.getFloat("blue_predicted_y", 0f)
-
                 val yellowVelocityX = prefs.getFloat("yellow_velocity_x", 0f)
                 val yellowVelocityY = prefs.getFloat("yellow_velocity_y", 0f)
                 val yellowSpeed = prefs.getFloat("yellow_speed", 0f)
@@ -60,7 +58,6 @@ class MainActivity : Activity() {
                 val yellowPredictedY = prefs.getFloat("yellow_predicted_y", 0f)
                 val yellowPredictedRadius =
                     prefs.getFloat("yellow_predicted_radius", 0f)
-
                 val blueInnerRadius = prefs.getFloat("blue_inner_radius", 0f)
                 val yellowOuterRadius = prefs.getFloat("yellow_outer_radius", 0f)
                 val edgeGap = prefs.getFloat("edge_gap", 0f)
@@ -109,6 +106,13 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // ปิดระบบกดอัตโนมัติไว้ชั่วคราวเพื่อความปลอดภัย
+        prefs.edit()
+            .putBoolean("auto_fishing_enabled", false)
+            .apply()
+
+        FishingAccessibilityService.instance?.releaseScreen()
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -140,26 +144,12 @@ class MainActivity : Activity() {
             text = "กำลังรอข้อมูลตรวจจับ..."
         }
 
+        // ปิดปุ่มเริ่มอัตโนมัติไว้ก่อน
         autoButton = Button(this).apply {
-            text = "เริ่มตกปลาอัตโนมัติ"
+            text = "ระบบกดอัตโนมัติปิดชั่วคราว"
+            isEnabled = false
             setOnClickListener {
-                if (isAccessibilityEnabled()) {
-                    prefs.edit()
-                        .putBoolean("auto_fishing_enabled", true)
-                        .apply()
-
-                    updateAutoStatus()
-                } else {
-                    prefs.edit()
-                        .putBoolean("auto_fishing_enabled", false)
-                        .apply()
-
-                    updateAutoStatus()
-                    status.text = "กรุณาเปิดสิทธิ์การช่วยเหลือพิเศษก่อน"
-                    startActivity(
-                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    )
-                }
+                stopAutomaticFishing()
             }
         }
 
@@ -252,23 +242,11 @@ class MainActivity : Activity() {
     private fun updateAutoStatus() {
         if (!::autoStatus.isInitialized) return
 
-        val enabled = prefs.getBoolean(
-            "auto_fishing_enabled",
-            false
-        )
-
-        autoStatus.text = if (enabled) {
-            "สถานะตกปลาอัตโนมัติ: เปิด"
-        } else {
-            "สถานะตกปลาอัตโนมัติ: ปิด"
-        }
+        autoStatus.text = "สถานะตกปลาอัตโนมัติ: ปิดชั่วคราว"
 
         if (::autoButton.isInitialized) {
-            autoButton.text = if (enabled) {
-                "ระบบกำลังเปิดอยู่"
-            } else {
-                "เริ่มตกปลาอัตโนมัติ"
-            }
+            autoButton.text = "ระบบกดอัตโนมัติปิดชั่วคราว"
+            autoButton.isEnabled = false
         }
     }
 
