@@ -541,8 +541,10 @@ class ScreenCaptureService : Service() {
             return RingEdgeResult(0f, 0f, 0f, 0, false)
         }
 
-        val centerX = yellow.centerX
-        val centerY = yellow.centerY
+        // ใช้จุดศูนย์กลางของวงแหวนสีน้ำเงินเป็นจุดอ้างอิงร่วม
+        // ห้ามใช้จุดศูนย์กลางกลุ่มสีเหลือง เพราะสีเหลืองอาจเป็นเพียงส่วนโค้งของวง
+        val centerX = blue.centerX
+        val centerY = blue.centerY
 
         val blueInnerValues = mutableListOf<Float>()
         val yellowOuterValues = mutableListOf<Float>()
