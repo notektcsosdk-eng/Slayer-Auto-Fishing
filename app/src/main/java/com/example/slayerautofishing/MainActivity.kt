@@ -64,6 +64,9 @@ class MainActivity : Activity() {
                 val edgeGap = prefs.getFloat("edge_gap", 0f)
                 val edgeConfidence = prefs.getInt("edge_confidence", 0)
                 val edgeValid = prefs.getBoolean("edge_valid", false)
+                val centerOffset = prefs.getFloat("circle_center_offset", 0f)
+                val radiusDifference = prefs.getFloat("circle_radius_difference", 0f)
+                val circlesCentered = prefs.getBoolean("circles_centered", false)
                 val motionCount = prefs.getInt("motion_count", 0)
                 val motionTargetCount = prefs.getInt("motion_target_count", 0)
                 val motionFound = prefs.getBoolean("motion_found", false)
@@ -87,12 +90,13 @@ class MainActivity : Activity() {
                         "ความเร็วการขยายวง: ${yellowRadiusSpeed.toInt()} px/s\\n" +
                         "ตำแหน่งคาดการณ์: X ${yellowPredictedX.toInt()}  Y ${yellowPredictedY.toInt()}\\n" +
                         "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\\n\\n" +
-                        "========== การวัดขอบวงแหวน ==========\\n" +
-                        "รัศมีขอบด้านในวงฟ้า: ยังไม่ได้คำนวณ\\n" +
-                        "รัศมีขอบด้านนอกวงเหลือง: ยังไม่ได้คำนวณ\\n" +
-                        "ระยะใกล้สุดระหว่างจุดสีฟ้า-เหลือง: ${if (edgeValid) "${edgeGap.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
-                        "สัดส่วนจุดเหลืองที่พบจุดฟ้าใกล้เคียง: ${if (edgeValid) "$edgeConfidence%" else "ยังวัดไม่ได้"}\\n" +
-                        "สถานะการวัด: ${if (edgeValid) "มีข้อมูลระยะใกล้สุด" else "ยังวัดไม่ชัด"}"
+                        "========== การเทียบวงกลม ==========\\n" +
+                        "รัศมีวงฟ้า: ${if (edgeValid) "${blueInnerRadius.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
+                        "รัศมีวงเหลือง: ${if (edgeValid) "${yellowOuterRadius.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
+                        "ระยะศูนย์กลางสองวง: ${if (edgeValid) "${centerOffset.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
+                        "ส่วนต่างรัศมี (ฟ้า - เหลือง): ${if (edgeValid) "${radiusDifference.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
+                        "คะแนนจัดแนว: ${if (edgeValid) "$edgeConfidence/100" else "ยังวัดไม่ได้"}\\n" +
+                        "สถานะ: ${if (!edgeValid) "ข้อมูลไม่พอ" else if (circlesCentered) "วงเหลืองอยู่กึ่งกลางและเล็กกว่าวงฟ้า" else "วงยังไม่ตรงเงื่อนไข"}"
 
                     "motion" ->
                         "การตรวจจับการเคลื่อนไหว\\n\\n" +
