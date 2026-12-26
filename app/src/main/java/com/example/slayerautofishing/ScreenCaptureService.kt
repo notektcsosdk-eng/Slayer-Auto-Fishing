@@ -407,7 +407,9 @@ class ScreenCaptureService : Service() {
             hasPreviousMotion = false
         }
 
-        val blueCircle = findLargestGroup(
+        // เลือกกลุ่มสีขนาดเล็กที่มีรูปร่างกะทัดรัด เพื่อจับตัวปลา/เบ็ด
+        // แทนการเลือกเส้นวงแหวนซึ่งเป็นกลุ่มสีขนาดใหญ่
+        val blueCircle = findMarkerGroup(
             blueMask,
             gridWidth,
             gridHeight,
@@ -417,7 +419,7 @@ class ScreenCaptureService : Service() {
             hasPreviousBlue
         )
 
-        val yellowCircle = findLargestGroup(
+        val yellowCircle = findMarkerGroup(
             yellowMask,
             gridWidth,
             gridHeight,
@@ -788,6 +790,135 @@ class ScreenCaptureService : Service() {
     // จุดที่ 2: โครงสร้างหลัง calculateYellowMotion ต้องเป็น findLargestGroup() ใหม่ ต่อด้วย createNotification()
     // ห้ามมีบล็อกเก่าที่ขึ้นต้นด้วย val visited = BooleanArray(mask.size) ค้างอยู่นอกฟังก์ชัน
     
+private fun findMarkerGroup(
+    mask: BooleanArray,
+    width: Int,
+    height: Int,
+    step: Int,
+    previousX: Float,
+    previousY: Float,
+    hasPrevious: Boolean
+): CircleResult {
+    val visited = BooleanArray(mask.size)
+    val queue = IntArray(mask.size)
+
+    var bestCount = 0
+    var bestX = 0f
+    var bestY = 0f
+    var bestRadius = 0f
+    var bestDistance = Float.MAX_VALUE
+    var bestShapeScore = Float.NEGATIVE_INFINITY
+
+    // ไอคอนปลา/เบ็ดมีขนาดเล็กกว่าวงแหวนมาก
+    val minSide = 12f
+    val maxSide = 100f
+    val maxJump = 260f
+
+    for (start in mask.indices) {
+        if (!mask[start] || visited[start]) continue
+
+        var head = 0
+        var tail = 0
+        queue[tail++] = start
+        visited[start] = true
+
+        var count = 0
+        var minX = width
+        var maxX = 0
+        var minY = height
+        var maxY = 0
+        var sumX = 0.0
+        var sumY = 0.0
+
+        while (head < tail) {
+            val current = queue[head++]
+            val gx = current % width
+            val gy = current / width
+            count++
+            sumX += gx
+            sumY += gy
+            minX = minOf(minX, gx)
+            maxX = maxOf(maxX, gx)
+            minY = minOf(minY, gy)
+            maxY = maxOf(maxY, gy)
+
+            for (dy in -1..1) {
+                val ny = gy + dy
+                if (ny !in 0 until height) continue
+                for (dx in -1..1) {
+                    if (dx == 0 && dy == 0) continue
+                    val nx = gx + dx
+                    if (nx !in 0 until width) continue
+                    val next = ny * width + nx
+                    if (mask[next] && !visited[next]) {
+                        visited[next] = true
+                        queue[tail++] = next
+                    }
+                }
+            }
+        }
+
+        if (count < 5) continue
+
+        val boxWidth = (maxX - minX + 1) * step.toFloat()
+        val boxHeight = (maxY - minY + 1) * step.toFloat()
+        val largestSide = maxOf(boxWidth, boxHeight)
+        val smallestSide = minOf(boxWidth, boxHeight)
+
+        // ตัดวงแหวนและเส้นยาวออก เหลือเฉพาะกลุ่มที่มีขนาดใกล้เคียงไอคอน
+        if (largestSide !in minSide..maxSide) continue
+        if (smallestSide < minSide) continue
+        if (largestSide / smallestSide > 2.4f) continue
+        if (count > 500) continue
+
+        val centerX = (sumX / count * step).toFloat()
+        val centerY = (sumY / count * step).toFloat()
+        val dx = centerX - previousX
+        val dy = centerY - previousY
+        val distance = sqrt(dx * dx + dy * dy)
+
+        if (hasPrevious && distance > maxJump) continue
+
+        val boxCells = ((maxX - minX + 1) * (maxY - minY + 1)).coerceAtLeast(1)
+        val fillRatio = count.toFloat() / boxCells.toFloat()
+        val shapeScore = count.toFloat() * (0.5f + fillRatio)
+
+        val isBetter = if (hasPrevious) {
+            distance < bestDistance ||
+                (distance == bestDistance && shapeScore > bestShapeScore)
+        } else {
+            shapeScore > bestShapeScore
+        }
+
+        if (isBetter) {
+            bestCount = count
+            bestX = centerX
+            bestY = centerY
+            bestRadius = largestSide / 2f
+            bestDistance = distance
+            bestShapeScore = shapeScore
+        }
+    }
+
+    if (bestCount < 5) {
+        return CircleResult(
+            found = false,
+            centerX = if (hasPrevious) previousX else 0f,
+            centerY = if (hasPrevious) previousY else 0f,
+            radius = 0f,
+            pixels = 0
+        )
+    }
+
+    return CircleResult(
+        found = true,
+        centerX = bestX,
+        centerY = bestY,
+        radius = bestRadius,
+        pixels = bestCount
+    )
+}
+
 private fun findLargestGroup(
     mask: BooleanArray,
     width: Int,
