@@ -809,10 +809,11 @@ private fun findMarkerGroup(
     var bestDistance = Float.MAX_VALUE
     var bestShapeScore = Float.NEGATIVE_INFINITY
 
-    // ไอคอนปลา/เบ็ดมีขนาดเล็กกว่าวงแหวนมาก
-    val minSide = 12f
-    val maxSide = 100f
-    val maxJump = 260f
+    // ผ่อนคลายขนาดวัตถุ เพราะไอคอนปลาและเบ็ดอาจยาว/ใหญ่กว่าที่คาด
+    // แต่ยังตัดกลุ่มที่ครอบคลุมวงแหวนทั้งวงออก
+    val minSide = 8f
+    val maxSide = 180f
+    val maxJump = 360f
 
     for (start in mask.indices) {
         if (!mask[start] || visited[start]) continue
@@ -868,8 +869,8 @@ private fun findMarkerGroup(
         // ตัดวงแหวนและเส้นยาวออก เหลือเฉพาะกลุ่มที่มีขนาดใกล้เคียงไอคอน
         if (largestSide !in minSide..maxSide) continue
         if (smallestSide < minSide) continue
-        if (largestSide / smallestSide > 2.4f) continue
-        if (count > 500) continue
+        if (largestSide / smallestSide > 5.0f) continue
+        if (count > 2200) continue
 
         val centerX = (sumX / count * step).toFloat()
         val centerY = (sumY / count * step).toFloat()
@@ -881,7 +882,8 @@ private fun findMarkerGroup(
 
         val boxCells = ((maxX - minX + 1) * (maxY - minY + 1)).coerceAtLeast(1)
         val fillRatio = count.toFloat() / boxCells.toFloat()
-        val shapeScore = count.toFloat() * (0.5f + fillRatio)
+        // ให้คะแนนกลุ่มที่มีความหนาแน่นดี แต่ไม่ปฏิเสธไอคอนที่มีรูปร่างยาว
+        val shapeScore = count.toFloat() * (0.35f + fillRatio)
 
         val isBetter = if (hasPrevious) {
             distance < bestDistance ||
