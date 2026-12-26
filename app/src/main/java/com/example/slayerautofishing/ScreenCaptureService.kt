@@ -327,7 +327,7 @@ class ScreenCaptureService : Service() {
         updateAutomaticPress(
             edgeResult,
             yellowCircle,
-            autoEnabled
+            false
         )
 
         Log.i(
