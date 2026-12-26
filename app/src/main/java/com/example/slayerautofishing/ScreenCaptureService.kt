@@ -351,8 +351,44 @@ class ScreenCaptureService : Service() {
 
         hasPreviousFrame = ringReady
 
+        // กรองการเคลื่อนไหว: รับเฉพาะจุดที่เปลี่ยนแปลงและอยู่ใกล้กลุ่มสีเหลือง
+        // ระยะ 3 ช่องกริด = ประมาณ 12 px เพื่อรองรับขอบวัตถุที่ขยับระหว่างเฟรม
+        val yellowMotionMask = BooleanArray(total)
+        var yellowMotionCount = 0
+        val yellowNeighborhood = 3
+
+        if (yellowCount > 0) {
+            for (position in motionMask.indices) {
+                if (!motionMask[position]) continue
+
+                val gx = position % gridWidth
+                val gy = position / gridWidth
+                var nearYellow = false
+
+                for (dy in -yellowNeighborhood..yellowNeighborhood) {
+                    val ny = gy + dy
+                    if (ny !in 0 until gridHeight) continue
+
+                    for (dx in -yellowNeighborhood..yellowNeighborhood) {
+                        val nx = gx + dx
+                        if (nx !in 0 until gridWidth) continue
+                        if (yellowMask[ny * gridWidth + nx]) {
+                            nearYellow = true
+                            break
+                        }
+                    }
+                    if (nearYellow) break
+                }
+
+                if (nearYellow) {
+                    yellowMotionMask[position] = true
+                    yellowMotionCount++
+                }
+            }
+        }
+
         val motionCircle = findLargestGroup(
-            motionMask,
+            yellowMotionMask,
             gridWidth,
             gridHeight,
             step,
@@ -406,6 +442,7 @@ class ScreenCaptureService : Service() {
             .putInt("blue_count", blueCount)
             .putInt("yellow_count", yellowCount)
             .putInt("motion_count", motionCount)
+            .putInt("motion_target_count", yellowMotionCount)
             .putBoolean("motion_found", motionCircle.found)
             .putFloat("motion_center_x", motionCircle.centerX)
             .putFloat("motion_center_y", motionCircle.centerY)
