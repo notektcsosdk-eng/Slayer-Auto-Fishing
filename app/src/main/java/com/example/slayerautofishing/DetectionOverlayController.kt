@@ -226,6 +226,8 @@ class DetectionOverlayController(
             .putFloat("ring_inner_radius", innerRadius)
             .putFloat("ring_outer_radius", outerRadius)
             .putBoolean("ring_enabled", true)
+            .putInt("ring_screen_width", screenWidth)
+            .putInt("ring_screen_height", screenHeight)
             .apply()
     }
 
