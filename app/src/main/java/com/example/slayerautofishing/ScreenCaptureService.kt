@@ -1,4 +1,3 @@
-
 package com.example.slayerautofishing
 
 import android.app.Activity
@@ -131,15 +130,15 @@ class ScreenCaptureService : Service() {
             projection = manager.getMediaProjection(resultCode, data)
 
             val metrics = DisplayMetrics()
-val windowManager =
-    getSystemService(WINDOW_SERVICE) as WindowManager
+            val windowManager =
+                getSystemService(WINDOW_SERVICE) as WindowManager
 
-@Suppress("DEPRECATION")
-windowManager.defaultDisplay.getRealMetrics(metrics)
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(metrics)
 
-val width = metrics.widthPixels
-val height = metrics.heightPixels
-val density = metrics.densityDpi
+            val width = metrics.widthPixels
+            val height = metrics.heightPixels
+            val density = metrics.densityDpi
 
             imageReader = ImageReader.newInstance(
                 width,
@@ -317,25 +316,36 @@ val density = metrics.densityDpi
             }
         }
 
-val blueCircle = findLargestGroup(
-    blueMask,
-    gridWidth,
-    gridHeight,
-    step,
-    previousBlueX,
-    previousBlueY,
-    hasPreviousBlue
-)
+        val blueCircle = findLargestGroup(
+            blueMask,
+            gridWidth,
+            gridHeight,
+            step,
+            previousBlueX,
+            previousBlueY,
+            hasPreviousBlue
+        )
 
-val yellowCircle = findLargestGroup(
-    yellowMask,
-    gridWidth,
-    gridHeight,
-    step,
-    previousYellowX,
-    previousYellowY,
-    hasPreviousYellow
-) 
+        val yellowCircle = findLargestGroup(
+            yellowMask,
+            gridWidth,
+            gridHeight,
+            step,
+            previousYellowX,
+            previousYellowY,
+            hasPreviousYellow
+        )
+
+        // จุดที่ 1: เพิ่ม edgeResult ต่อท้าย yellowCircle ทันที
+        val edgeResult = measureRingEdges(
+            blueMask,
+            yellowMask,
+            gridWidth,
+            gridHeight,
+            step,
+            blueCircle,
+            yellowCircle
+        )
 
         val blueMotion = calculateBlueMotion(blueCircle, now)
         val yellowMotion = calculateYellowMotion(yellowCircle, now)
@@ -674,7 +684,6 @@ val yellowCircle = findLargestGroup(
         }
 
         val speed = sqrt(vx * vx + vy * vy)
-
         val predictedRadius = (
             circle.radius + radiusSpeed * predictionTime
         ).coerceAtLeast(0f)
@@ -690,122 +699,17 @@ val yellowCircle = findLargestGroup(
         )
     }
 
-    
-private fun findLargestGroup(
-    mask: BooleanArray,
-    width: Int,
-    height: Int,
-    step: Int,
-    previousX: Float,
-    previousY: Float,
-    tracking: Boolean
-): CircleResult {
-
-    val visited = BooleanArray(mask.size)
-    val queue = IntArray(mask.size)
-
-    var bestSize = 0
-    var bestMinX = 0
-    var bestMaxX = 0
-    var bestMinY = 0
-    var bestMaxY = 0
-
-    val maxJump = 180f
-
-    for (start in mask.indices) {
-        if (!mask[start] || visited[start]) continue
-
-        var head = 0
-        var tail = 0
-
-        queue[tail++] = start
-        visited[start] = true
-
-        var count = 0
-        var minX = width
-        var maxX = 0
-        var minY = height
-        var maxY = 0
-
-        while (head < tail) {
-            val current = queue[head++]
-            val x = current % width
-            val y = current / width
-
-            count++
-
-            minX = minOf(minX, x)
-            maxX = maxOf(maxX, x)
-            minY = minOf(minY, y)
-            maxY = maxOf(maxY, y)
-
-            for (dy in -1..1) {
-                for (dx in -1..1) {
-                    if (dx == 0 && dy == 0) continue
-
-                    val nx = x + dx
-                    val ny = y + dy
-
-                    if (nx !in 0 until width ||
-                        ny !in 0 until height
-                    ) continue
-
-                    val next = ny * width + nx
-
-                    if (mask[next] && !visited[next]) {
-                        visited[next] = true
-                        queue[tail++] = next
-                    }
-                }
-            }
-        }
-
-        if (count < 3) continue
-
-        val centerX = ((minX + maxX) / 2f) * step
-        val centerY = ((minY + maxY) / 2f) * step
-
-        if (tracking) {
-            val dx = centerX - previousX
-            val dy = centerY - previousY
-            val distance = sqrt(dx * dx + dy * dy)
-
-            if (distance > maxJump) continue
-        }
-
-        if (count > bestSize) {
-            bestSize = count
-            bestMinX = minX
-            bestMaxX = maxX
-            bestMinY = minY
-            bestMaxY = maxY
-        }
-    }
-
-    if (bestSize < 3) {
-        return CircleResult(
-            false, 0f, 0f, 0f, bestSize
-        )
-    }
-
-    val centerX = ((bestMinX + bestMaxX) / 2f) * step
-    val centerY = ((bestMinY + bestMaxY) / 2f) * step
-
-    val boxWidth = (bestMaxX - bestMinX + 1) * step
-    val boxHeight = (bestMaxY - bestMinY + 1) * step
-
-    val radius = (boxWidth + boxHeight) / 4f
-
-    return CircleResult(
-        true,
-        centerX,
-        centerY,
-        radius,
-        bestSize
-    )
-}
-
-
+    // จุดที่ 2: โครงสร้างหลัง calculateYellowMotion ต้องเป็น findLargestGroup() ใหม่ ต่อด้วย createNotification()
+    // ห้ามมีบล็อกเก่าที่ขึ้นต้นด้วย val visited = BooleanArray(mask.size) ค้างอยู่นอกฟังก์ชัน
+    private fun findLargestGroup(
+        mask: BooleanArray,
+        width: Int,
+        height: Int,
+        step: Int,
+        previousX: Float,
+        previousY: Float,
+        hasPrevious: Boolean
+    ): CircleResult {
         val visited = BooleanArray(mask.size)
         val queue = IntArray(mask.size)
 
@@ -814,51 +718,52 @@ private fun findLargestGroup(
         var bestMaxX = 0
         var bestMinY = 0
         var bestMaxY = 0
+        var bestSumX = 0.0
+        var bestSumY = 0.0
 
         for (start in mask.indices) {
             if (!mask[start] || visited[start]) continue
 
             var head = 0
             var tail = 0
-
             queue[tail++] = start
             visited[start] = true
 
             var count = 0
-
             var minX = width
             var maxX = 0
             var minY = height
             var maxY = 0
+            var sumX = 0.0
+            var sumY = 0.0
 
             while (head < tail) {
                 val current = queue[head++]
-                val x = current % width
-                val y = current / width
+                val gx = current % width
+                val gy = current / width
 
                 count++
+                sumX += gx.toDouble()
+                sumY += gy.toDouble()
 
-                minX = minOf(minX, x)
-                maxX = maxOf(maxX, x)
-                minY = minOf(minY, y)
-                maxY = maxOf(maxY, y)
+                if (gx < minX) minX = gx
+                if (gx > maxX) maxX = gx
+                if (gy < minY) minY = gy
+                if (gy > maxY) maxY = gy
 
                 for (dy in -1..1) {
+                    val ny = gy + dy
+                    if (ny !in 0 until height) continue
+
                     for (dx in -1..1) {
                         if (dx == 0 && dy == 0) continue
+                        val nx = gx + dx
+                        if (nx !in 0 until width) continue
 
-                        val nx = x + dx
-                        val ny = y + dy
-
-                        if (nx !in 0 until width ||
-                            ny !in 0 until height
-                        ) continue
-
-                        val next = ny * width + nx
-
-                        if (mask[next] && !visited[next]) {
-                            visited[next] = true
-                            queue[tail++] = next
+                        val nIdx = ny * width + nx
+                        if (mask[nIdx] && !visited[nIdx]) {
+                            visited[nIdx] = true
+                            queue[tail++] = nIdx
                         }
                     }
                 }
@@ -870,42 +775,64 @@ private fun findLargestGroup(
                 bestMaxX = maxX
                 bestMinY = minY
                 bestMaxY = maxY
+                bestSumX = sumX
+                bestSumY = sumY
             }
         }
 
-        if (bestSize < 3) {
-            return CircleResult(false, 0f, 0f, 0f, bestSize)
+        if (bestSize <= 0) {
+            return CircleResult(
+                found = false,
+                centerX = if (hasPrevious) previousX else 0f,
+                centerY = if (hasPrevious) previousY else 0f,
+                radius = 0f,
+                pixels = 0
+            )
         }
 
-        val centerX = ((bestMinX + bestMaxX) / 2f) * step
-        val centerY = ((bestMinY + bestMaxY) / 2f) * step
-
-        val boxWidth = (bestMaxX - bestMinX + 1) * step
-        val boxHeight = (bestMaxY - bestMinY + 1) * step
-        val radius = (boxWidth + boxHeight) / 4f
+        val centerX = ((bestSumX / bestSize) * step).toFloat()
+        val centerY = ((bestSumY / bestSize) * step).toFloat()
+        val spanW = ((bestMaxX - bestMinX + 1) * step).toFloat()
+        val spanH = ((bestMaxY - bestMinY + 1) * step).toFloat()
+        val radius = maxOf(spanW, spanH) / 2f
 
         return CircleResult(
-            true,
-            centerX,
-            centerY,
-            radius,
-            bestSize
+            found = true,
+            centerX = centerX,
+            centerY = centerY,
+            radius = radius,
+            pixels = bestSize
         )
     }
 
     private fun createNotification(message: String) {
-        if (Build.VERSION.SDK_INT >= 26) {
+        val manager =
+            getSystemService(NotificationManager::class.java)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
                 "Screen Capture",
                 NotificationManager.IMPORTANCE_LOW
             )
-
-            getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
+            manager.createNotificationChannel(channel)
         }
 
-        val notification = buildNotification(message)
+        val notification: Notification =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, channelId)
+                    .setContentTitle("Slayer Auto Fishing")
+                    .setContentText(message)
+                    .setSmallIcon(android.R.drawable.ic_menu_camera)
+                    .build()
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+                    .setContentTitle("Slayer Auto Fishing")
+                    .setContentText(message)
+                    .setSmallIcon(android.R.drawable.ic_menu_camera)
+                    .build()
+            }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -919,57 +846,55 @@ private fun findLargestGroup(
     }
 
     private fun updateNotification(message: String) {
-        val notification = buildNotification(message)
+        val manager =
+            getSystemService(NotificationManager::class.java)
 
-        getSystemService(NotificationManager::class.java)
-            .notify(notificationId, notification)
+        val notification: Notification =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, channelId)
+                    .setContentTitle("Slayer Auto Fishing")
+                    .setContentText(message)
+                    .setSmallIcon(android.R.drawable.ic_menu_camera)
+                    .build()
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+                    .setContentTitle("Slayer Auto Fishing")
+                    .setContentText(message)
+                    .setSmallIcon(android.R.drawable.ic_menu_camera)
+                    .build()
+            }
+
+        manager.notify(notificationId, notification)
     }
 
-    private fun buildNotification(message: String): Notification {
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, channelId)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
-
-        return builder
-            .setContentTitle("Slayer Auto Fishing")
-            .setContentText(message)
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setOngoing(true)
-            .build()
-    }
-
-    private fun releaseCapture(removeNotification: Boolean) {
+    private fun releaseCapture(stopProjection: Boolean) {
         try {
             virtualDisplay?.release()
             virtualDisplay = null
+        } catch (_: Exception) {
+        }
 
-            imageReader?.setOnImageAvailableListener(null, null)
+        try {
             imageReader?.close()
             imageReader = null
+        } catch (_: Exception) {
+        }
 
-            projection?.unregisterCallback(projectionCallback)
-            projection?.stop()
-            projection = null
-
-            if (removeNotification) {
-                if (Build.VERSION.SDK_INT >= 24) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                } else {
-                    @Suppress("DEPRECATION")
-                    stopForeground(true)
-                }
+        if (stopProjection) {
+            try {
+                projection?.unregisterCallback(projectionCallback)
+                projection?.stop()
+            } catch (_: Exception) {
             }
-        } catch (e: Exception) {
-            Log.e("FishingDetector", "ปิดระบบจับภาพไม่สำเร็จ", e)
+            projection = null
         }
     }
 
     override fun onDestroy() {
         releaseAutomaticPress()
         releaseCapture(true)
+        handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 }
