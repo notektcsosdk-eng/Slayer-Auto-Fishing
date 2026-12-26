@@ -484,68 +484,41 @@ class ScreenCaptureService : Service() {
         autoPressing = false
     }
 
-    private fun measureRingEdges(
     private fun releaseCapture(stopProjection: Boolean) {
-    handler.removeCallbacks(autoSafetyRelease)
-
-    try {
-        virtualDisplay?.release()
-    } catch (e: Exception) {
-        Log.e("FishingDetector", "ปล่อย VirtualDisplay ไม่สำเร็จ", e)
-    }
-    virtualDisplay = null
-
-    try {
-        imageReader?.setOnImageAvailableListener(null, null)
-        imageReader?.close()
-    } catch (e: Exception) {
-        Log.e("FishingDetector", "ปิด ImageReader ไม่สำเร็จ", e)
-    }
-    imageReader = null
-
-    val currentProjection = projection
-    projection = null
-
-    if (stopProjection && currentProjection != null) {
+        handler.removeCallbacks(autoSafetyRelease)
+        releaseAutomaticPress()
         try {
-            currentProjection.unregisterCallback(projectionCallback)
-            currentProjection.stop()
+            virtualDisplay?.release()
         } catch (e: Exception) {
-            Log.e("FishingDetector", "หยุด MediaProjection ไม่สำเร็จ", e)
+            Log.e("FishingDetector", "ปล่อย VirtualDisplay ไม่สำเร็จ", e)
+        }
+        virtualDisplay = null
+        try {
+            imageReader?.setOnImageAvailableListener(null, null)
+            imageReader?.close()
+        } catch (e: Exception) {
+            Log.e("FishingDetector", "ปิด ImageReader ไม่สำเร็จ", e)
+        }
+        imageReader = null
+        val currentProjection = projection
+        projection = null
+        if (stopProjection && currentProjection != null) {
+            try {
+                currentProjection.unregisterCallback(projectionCallback)
+                currentProjection.stop()
+            } catch (e: Exception) {
+                Log.e("FishingDetector", "หยุด MediaProjection ไม่สำเร็จ", e)
+            }
         }
     }
-}    
-private fun releaseAutomaticPress() {
-    handler.removeCallbacks(autoSafetyRelease)
-    FishingAccessibilityService.instance?.releaseScreen()
-    autoPressing = false
-}
-        virtualDisplay?.release()
-    } catch (e: Exception) {
-        Log.e("FishingDetector", "ปล่อย VirtualDisplay ไม่สำเร็จ", e)
-    }
-    virtualDisplay = null
 
-    try {
-        imageReader?.setOnImageAvailableListener(null, null)
-        imageReader?.close()
-    } catch (e: Exception) {
-        Log.e("FishingDetector", "ปิด ImageReader ไม่สำเร็จ", e)
+    override fun onDestroy() {
+        releaseAutomaticPress()
+        releaseCapture(true)
+        super.onDestroy()
     }
-    imageReader = null
 
-    val currentProjection = projection
-    projection = null
-
-    if (stopProjection && currentProjection != null) {
-        try {
-            currentProjection.unregisterCallback(projectionCallback)
-            currentProjection.stop()
-        } catch (e: Exception) {
-            Log.e("FishingDetector", "หยุด MediaProjection ไม่สำเร็จ", e)
-        }
-    }
-}
+    private fun measureRingEdges(
         blueMask: BooleanArray,
         yellowMask: BooleanArray,
         width: Int,
@@ -760,6 +733,31 @@ private fun releaseAutomaticPress() {
         )
     }
 
+    private fun createNotification(message: String): Notification {
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(channelId, "Screen capture", NotificationManager.IMPORTANCE_LOW)
+            manager.createNotificationChannel(channel)
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setContentTitle("Slayer Auto Fishing")
+            .setContentText(message)
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun updateNotification(message: String) {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.notify(notificationId, createNotification(message))
+    }
+
     // จุดที่ 2: โครงสร้างหลัง calculateYellowMotion ต้องเป็น findLargestGroup() ใหม่ ต่อด้วย createNotification()
     // ห้ามมีบล็อกเก่าที่ขึ้นต้นด้วย val visited = BooleanArray(mask.size) ค้างอยู่นอกฟังก์ชัน
     
@@ -893,4 +891,6 @@ private fun findLargestGroup(
         radius = radius,
         pixels = bestSize
     )
+}
+
 }
