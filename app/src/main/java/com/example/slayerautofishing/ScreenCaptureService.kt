@@ -701,200 +701,135 @@ class ScreenCaptureService : Service() {
 
     // จุดที่ 2: โครงสร้างหลัง calculateYellowMotion ต้องเป็น findLargestGroup() ใหม่ ต่อด้วย createNotification()
     // ห้ามมีบล็อกเก่าที่ขึ้นต้นด้วย val visited = BooleanArray(mask.size) ค้างอยู่นอกฟังก์ชัน
-    private fun findLargestGroup(
-        mask: BooleanArray,
-        width: Int,
-        height: Int,
-        step: Int,
-        previousX: Float,
-        previousY: Float,
-        hasPrevious: Boolean
-    ): CircleResult {
-        val visited = BooleanArray(mask.size)
-        val queue = IntArray(mask.size)
+    
+private fun findLargestGroup(
+    mask: BooleanArray,
+    width: Int,
+    height: Int,
+    step: Int,
+    previousX: Float,
+    previousY: Float,
+    hasPrevious: Boolean
+): CircleResult {
 
-        var bestSize = 0
-        var bestMinX = 0
-        var bestMaxX = 0
-        var bestMinY = 0
-        var bestMaxY = 0
-        var bestSumX = 0.0
-        var bestSumY = 0.0
+    val visited = BooleanArray(mask.size)
+    val queue = IntArray(mask.size)
 
-        for (start in mask.indices) {
-            if (!mask[start] || visited[start]) continue
+    var bestSize = 0
+    var bestMinX = 0
+    var bestMaxX = 0
+    var bestMinY = 0
+    var bestMaxY = 0
+    var bestSumX = 0.0
+    var bestSumY = 0.0
+    var bestDistanceSquared = Float.MAX_VALUE
 
-            var head = 0
-            var tail = 0
-            queue[tail++] = start
-            visited[start] = true
+    val maxJump = 260f
+    val maxJumpSquared = maxJump * maxJump
 
-            var count = 0
-            var minX = width
-            var maxX = 0
-            var minY = height
-            var maxY = 0
-            var sumX = 0.0
-            var sumY = 0.0
+    for (start in mask.indices) {
+        if (!mask[start] || visited[start]) continue
 
-            while (head < tail) {
-                val current = queue[head++]
-                val gx = current % width
-                val gy = current / width
+        var head = 0
+        var tail = 0
 
-                count++
-                sumX += gx.toDouble()
-                sumY += gy.toDouble()
+        queue[tail++] = start
+        visited[start] = true
 
-                if (gx < minX) minX = gx
-                if (gx > maxX) maxX = gx
-                if (gy < minY) minY = gy
-                if (gy > maxY) maxY = gy
+        var count = 0
+        var minX = width
+        var maxX = 0
+        var minY = height
+        var maxY = 0
+        var sumX = 0.0
+        var sumY = 0.0
 
-                for (dy in -1..1) {
-                    val ny = gy + dy
-                    if (ny !in 0 until height) continue
+        while (head < tail) {
+            val current = queue[head++]
+            val gx = current % width
+            val gy = current / width
 
-                    for (dx in -1..1) {
-                        if (dx == 0 && dy == 0) continue
-                        val nx = gx + dx
-                        if (nx !in 0 until width) continue
+            count++
+            sumX += gx
+            sumY += gy
 
-                        val nIdx = ny * width + nx
-                        if (mask[nIdx] && !visited[nIdx]) {
-                            visited[nIdx] = true
-                            queue[tail++] = nIdx
-                        }
+            minX = minOf(minX, gx)
+            maxX = maxOf(maxX, gx)
+            minY = minOf(minY, gy)
+            maxY = maxOf(maxY, gy)
+
+            for (dy in -1..1) {
+                val ny = gy + dy
+                if (ny !in 0 until height) continue
+
+                for (dx in -1..1) {
+                    if (dx == 0 && dy == 0) continue
+
+                    val nx = gx + dx
+                    if (nx !in 0 until width) continue
+
+                    val next = ny * width + nx
+
+                    if (mask[next] && !visited[next]) {
+                        visited[next] = true
+                        queue[tail++] = next
                     }
                 }
             }
+        }
 
-            if (count > bestSize) {
-                bestSize = count
-                bestMinX = minX
-                bestMaxX = maxX
-                bestMinY = minY
-                bestMaxY = maxY
-                bestSumX = sumX
-                bestSumY = sumY
+        if (count < 5) continue
+
+        val centerX = (sumX / count * step).toFloat()
+        val centerY = (sumY / count * step).toFloat()
+
+        val dx = centerX - previousX
+        val dy = centerY - previousY
+        val distanceSquared = dx * dx + dy * dy
+
+        if (hasPrevious) {
+            if (distanceSquared > maxJumpSquared) continue
+
+            if (distanceSquared < bestDistanceSquared) {
+                bestDistanceSquared = distanceSquared
+            } else {
+                continue
             }
+        } else {
+            if (count <= bestSize) continue
         }
 
-        if (bestSize <= 0) {
-            return CircleResult(
-                found = false,
-                centerX = if (hasPrevious) previousX else 0f,
-                centerY = if (hasPrevious) previousY else 0f,
-                radius = 0f,
-                pixels = 0
-            )
-        }
+        bestSize = count
+        bestMinX = minX
+        bestMaxX = maxX
+        bestMinY = minY
+        bestMaxY = maxY
+        bestSumX = sumX
+        bestSumY = sumY
+    }
 
-        val centerX = ((bestSumX / bestSize) * step).toFloat()
-        val centerY = ((bestSumY / bestSize) * step).toFloat()
-        val spanW = ((bestMaxX - bestMinX + 1) * step).toFloat()
-        val spanH = ((bestMaxY - bestMinY + 1) * step).toFloat()
-        val radius = maxOf(spanW, spanH) / 2f
-
+    if (bestSize < 5) {
         return CircleResult(
-            found = true,
-            centerX = centerX,
-            centerY = centerY,
-            radius = radius,
-            pixels = bestSize
+            found = false,
+            centerX = if (hasPrevious) previousX else 0f,
+            centerY = if (hasPrevious) previousY else 0f,
+            radius = 0f,
+            pixels = 0
         )
     }
 
-    private fun createNotification(message: String) {
-        val manager =
-            getSystemService(NotificationManager::class.java)
+    val centerX = (bestSumX / bestSize * step).toFloat()
+    val centerY = (bestSumY / bestSize * step).toFloat()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                "Screen Capture",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            manager.createNotificationChannel(channel)
-        }
+    val spanW = (bestMaxX - bestMinX + 1) * step.toFloat()
+    val spanH = (bestMaxY - bestMinY + 1) * step.toFloat()
+    val radius = maxOf(spanW, spanH) / 2f
 
-        val notification: Notification =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Notification.Builder(this, channelId)
-                    .setContentTitle("Slayer Auto Fishing")
-                    .setContentText(message)
-                    .setSmallIcon(android.R.drawable.ic_menu_camera)
-                    .build()
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(this)
-                    .setContentTitle("Slayer Auto Fishing")
-                    .setContentText(message)
-                    .setSmallIcon(android.R.drawable.ic_menu_camera)
-                    .build()
-            }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
-        } else {
-            startForeground(notificationId, notification)
-        }
-    }
-
-    private fun updateNotification(message: String) {
-        val manager =
-            getSystemService(NotificationManager::class.java)
-
-        val notification: Notification =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Notification.Builder(this, channelId)
-                    .setContentTitle("Slayer Auto Fishing")
-                    .setContentText(message)
-                    .setSmallIcon(android.R.drawable.ic_menu_camera)
-                    .build()
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(this)
-                    .setContentTitle("Slayer Auto Fishing")
-                    .setContentText(message)
-                    .setSmallIcon(android.R.drawable.ic_menu_camera)
-                    .build()
-            }
-
-        manager.notify(notificationId, notification)
-    }
-
-    private fun releaseCapture(stopProjection: Boolean) {
-        try {
-            virtualDisplay?.release()
-            virtualDisplay = null
-        } catch (_: Exception) {
-        }
-
-        try {
-            imageReader?.close()
-            imageReader = null
-        } catch (_: Exception) {
-        }
-
-        if (stopProjection) {
-            try {
-                projection?.unregisterCallback(projectionCallback)
-                projection?.stop()
-            } catch (_: Exception) {
-            }
-            projection = null
-        }
-    }
-
-    override fun onDestroy() {
-        releaseAutomaticPress()
-        releaseCapture(true)
-        handler.removeCallbacksAndMessages(null)
-        super.onDestroy()
-    }
+    return CircleResult(
+        found = true,
+        centerX = centerX,
+        centerY = centerY,
+        radius = radius,
+        pixels = bestSize
+    )
 }
