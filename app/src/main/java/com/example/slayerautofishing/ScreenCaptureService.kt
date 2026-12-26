@@ -667,10 +667,20 @@ class ScreenCaptureService : Service() {
             val dt = (now - previousYellowTime) / 1000f
 
             if (dt in 0.03f..1.5f) {
-                vx = (circle.centerX - previousYellowX) / dt
-                vy = (circle.centerY - previousYellowY) / dt
-                radiusSpeed =
-                    (circle.radius - previousYellowRadius) / dt
+                val measuredVx = (circle.centerX - previousYellowX) / dt
+                val measuredVy = (circle.centerY - previousYellowY) / dt
+                val measuredSpeed = sqrt(
+                    measuredVx * measuredVx + measuredVy * measuredVy
+                )
+
+                // ตัดการกระโดดของตำแหน่งที่ทำให้ความเร็วพุ่งผิดปกติ
+                // อัปเดตจุดอ้างอิงเป็นเฟรมล่าสุด เพื่อให้กลับมาติดตามต่อได้
+                if (measuredSpeed <= 500f) {
+                    vx = measuredVx
+                    vy = measuredVy
+                    radiusSpeed =
+                        (circle.radius - previousYellowRadius) / dt
+                }
             }
         }
 
