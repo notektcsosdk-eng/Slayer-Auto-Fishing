@@ -690,12 +690,121 @@ val yellowCircle = findLargestGroup(
         )
     }
 
-    private fun findLargestGroup(
-        mask: BooleanArray,
-        width: Int,
-        height: Int,
-        step: Int
-    ): CircleResult {
+    
+private fun findLargestGroup(
+    mask: BooleanArray,
+    width: Int,
+    height: Int,
+    step: Int,
+    previousX: Float,
+    previousY: Float,
+    tracking: Boolean
+): CircleResult {
+
+    val visited = BooleanArray(mask.size)
+    val queue = IntArray(mask.size)
+
+    var bestSize = 0
+    var bestMinX = 0
+    var bestMaxX = 0
+    var bestMinY = 0
+    var bestMaxY = 0
+
+    val maxJump = 180f
+
+    for (start in mask.indices) {
+        if (!mask[start] || visited[start]) continue
+
+        var head = 0
+        var tail = 0
+
+        queue[tail++] = start
+        visited[start] = true
+
+        var count = 0
+        var minX = width
+        var maxX = 0
+        var minY = height
+        var maxY = 0
+
+        while (head < tail) {
+            val current = queue[head++]
+            val x = current % width
+            val y = current / width
+
+            count++
+
+            minX = minOf(minX, x)
+            maxX = maxOf(maxX, x)
+            minY = minOf(minY, y)
+            maxY = maxOf(maxY, y)
+
+            for (dy in -1..1) {
+                for (dx in -1..1) {
+                    if (dx == 0 && dy == 0) continue
+
+                    val nx = x + dx
+                    val ny = y + dy
+
+                    if (nx !in 0 until width ||
+                        ny !in 0 until height
+                    ) continue
+
+                    val next = ny * width + nx
+
+                    if (mask[next] && !visited[next]) {
+                        visited[next] = true
+                        queue[tail++] = next
+                    }
+                }
+            }
+        }
+
+        if (count < 3) continue
+
+        val centerX = ((minX + maxX) / 2f) * step
+        val centerY = ((minY + maxY) / 2f) * step
+
+        if (tracking) {
+            val dx = centerX - previousX
+            val dy = centerY - previousY
+            val distance = sqrt(dx * dx + dy * dy)
+
+            if (distance > maxJump) continue
+        }
+
+        if (count > bestSize) {
+            bestSize = count
+            bestMinX = minX
+            bestMaxX = maxX
+            bestMinY = minY
+            bestMaxY = maxY
+        }
+    }
+
+    if (bestSize < 3) {
+        return CircleResult(
+            false, 0f, 0f, 0f, bestSize
+        )
+    }
+
+    val centerX = ((bestMinX + bestMaxX) / 2f) * step
+    val centerY = ((bestMinY + bestMaxY) / 2f) * step
+
+    val boxWidth = (bestMaxX - bestMinX + 1) * step
+    val boxHeight = (bestMaxY - bestMinY + 1) * step
+
+    val radius = (boxWidth + boxHeight) / 4f
+
+    return CircleResult(
+        true,
+        centerX,
+        centerY,
+        radius,
+        bestSize
+    )
+}
+
 
         val visited = BooleanArray(mask.size)
         val queue = IntArray(mask.size)
