@@ -36,7 +36,7 @@ class ScreenCaptureService : Service() {
     private var lastAnalysisTime = 0L
     private var lastNotificationTime = 0L
 
-    // สถานะระบบกดอัตโนมัติ
+    // ระบบกดอัตโนมัติยังปิดไว้
     private var autoPressing = false
 
     private val autoSafetyRelease = Runnable {
@@ -213,6 +213,44 @@ class ScreenCaptureService : Service() {
         val blueMask = BooleanArray(total)
         val yellowMask = BooleanArray(total)
 
+        // อ่านค่าตำแหน่งและขนาดวงแหวน
+        val prefs = getSharedPreferences(
+            "fishing_detection",
+            MODE_PRIVATE
+        )
+
+        val ringEnabled = prefs.getBoolean("ring_enabled", false)
+        val ringScreenWidth = prefs.getInt("ring_screen_width", 0)
+        val ringScreenHeight = prefs.getInt("ring_screen_height", 0)
+
+        val ringCenterX = prefs.getFloat("ring_center_x", 0f)
+        val ringCenterY = prefs.getFloat("ring_center_y", 0f)
+        val ringInner = prefs.getFloat("ring_inner_radius", 0f)
+        val ringOuter = prefs.getFloat("ring_outer_radius", 0f)
+
+        val ringReady =
+            ringEnabled &&
+            ringScreenWidth > 0 &&
+            ringScreenHeight > 0 &&
+            ringInner > 0f &&
+            ringOuter > ringInner
+
+        // แปลงพิกัดภาพให้ตรงกับพิกัดหน้าจอ
+        val scaleX = if (ringReady) {
+            ringScreenWidth.toFloat() / image.width
+        } else {
+            0f
+        }
+
+        val scaleY = if (ringReady) {
+            ringScreenHeight.toFloat() / image.height
+        } else {
+            0f
+        }
+
+        val innerSquared = ringInner * ringInner
+        val outerSquared = ringOuter * ringOuter
+
         var blueCount = 0
         var yellowCount = 0
 
@@ -221,6 +259,25 @@ class ScreenCaptureService : Service() {
 
             for (gx in 0 until gridWidth) {
                 val x = gx * step
+                val position = gy * gridWidth + gx
+
+                // ถ้าไม่มีข้อมูลวงแหวน จะไม่ตรวจจับ
+                if (!ringReady) continue
+
+                val screenX = x * scaleX
+                val screenY = y * scaleY
+
+                val dx = screenX - ringCenterX
+                val dy = screenY - ringCenterY
+                val distanceSquared = dx * dx + dy * dy
+
+                // ตรวจเฉพาะพื้นที่ระหว่างวงในและวงนอก
+                val inDetectionZone =
+                    distanceSquared >= innerSquared &&
+                    distanceSquared <= outerSquared
+
+                if (!inDetectionZone) continue
+
                 val index = y * rowStride + x * pixelStride
 
                 if (index + 2 >= buffer.limit()) continue
@@ -228,8 +285,6 @@ class ScreenCaptureService : Service() {
                 val red = buffer.get(index).toInt() and 0xFF
                 val green = buffer.get(index + 1).toInt() and 0xFF
                 val blue = buffer.get(index + 2).toInt() and 0xFF
-
-                val position = gy * gridWidth + gx
 
                 val isBlue =
                     blue > 110 &&
@@ -255,11 +310,17 @@ class ScreenCaptureService : Service() {
         }
 
         val blueCircle = findLargestGroup(
-            blueMask, gridWidth, gridHeight, step
+            blueMask,
+            gridWidth,
+            gridHeight,
+            step
         )
 
         val yellowCircle = findLargestGroup(
-            yellowMask, gridWidth, gridHeight, step
+            yellowMask,
+            gridWidth,
+            gridHeight,
+            step
         )
 
         val edgeResult = measureRingEdges(
@@ -274,11 +335,6 @@ class ScreenCaptureService : Service() {
 
         val blueMotion = calculateBlueMotion(blueCircle, now)
         val yellowMotion = calculateYellowMotion(yellowCircle, now)
-
-        val prefs = getSharedPreferences(
-            "fishing_detection",
-            MODE_PRIVATE
-        )
 
         prefs.edit()
             .putInt("blue_count", blueCount)
@@ -318,12 +374,7 @@ class ScreenCaptureService : Service() {
             .putLong("last_analysis_time", now)
             .apply()
 
-        // เชื่อมผลตรวจจับกับระบบกดอัตโนมัติ
-        val autoEnabled = prefs.getBoolean(
-            "auto_fishing_enabled",
-            false
-        )
-
+        // บังคับปิดระบบกดอัตโนมัติ
         updateAutomaticPress(
             edgeResult,
             yellowCircle,
@@ -332,6 +383,7 @@ class ScreenCaptureService : Service() {
 
         Log.i(
             "FishingDetector",
+            "วงแหวนพร้อม=$ringReady " +
             "ฟ้า=${blueMotion.speed} " +
             "เหลือง=${yellowMotion.speed} " +
             "ขอบฟ้า=${edgeResult.blueInnerRadius} " +
@@ -362,11 +414,16 @@ class ScreenCaptureService : Service() {
                 "ยังวัดขอบไม่ชัด"
             }
 
-            updateNotification("$blueText | $yellowText | $edgeText")
+            updateNotification(
+                if (ringReady) {
+                    "$blueText | $yellowText | $edgeText"
+                } else {
+                    "ยังไม่มีข้อมูลวงแหวน"
+                }
+            )
         }
     }
 
-    // ควบคุมการกดและปล่อยตามระยะห่างของขอบวง
     private fun updateAutomaticPress(
         edge: RingEdgeResult,
         yellow: CircleResult,
@@ -388,11 +445,9 @@ class ScreenCaptureService : Service() {
             return
         }
 
-        // ถ้าภาพยังอ่านได้ ให้ต่อเวลาเฝ้าระวังนิ้วค้าง
         handler.removeCallbacks(autoSafetyRelease)
         handler.postDelayed(autoSafetyRelease, 700L)
 
-        // ช่องว่างมาก: กดค้างเพื่อขยายวงเหลือง
         if (edge.gap > 18f && !autoPressing) {
             accessibility.holdScreen(
                 yellow.centerX,
@@ -402,7 +457,6 @@ class ScreenCaptureService : Service() {
             autoPressing = true
             Log.i("AutoFishing", "เริ่มกดค้าง gap=${edge.gap}")
 
-        // ใกล้ขอบเป้าหมาย: ปล่อยนิ้ว
         } else if (edge.gap <= 8f && autoPressing) {
             accessibility.releaseScreen()
             autoPressing = false
@@ -412,9 +466,7 @@ class ScreenCaptureService : Service() {
 
     private fun releaseAutomaticPress() {
         handler.removeCallbacks(autoSafetyRelease)
-
         FishingAccessibilityService.instance?.releaseScreen()
-
         autoPressing = false
     }
 
