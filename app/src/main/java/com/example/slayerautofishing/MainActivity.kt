@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var detectionStatus: TextView
     private lateinit var autoStatus: TextView
     private lateinit var autoButton: Button
+    private var selectedPanel = "overview"
 
     private val captureRequestCode = 1001
     private val handler = Handler(Looper.getMainLooper())
@@ -70,41 +71,48 @@ class MainActivity : Activity() {
                 val motionY = prefs.getFloat("motion_center_y", 0f)
                 val motionRadius = prefs.getFloat("motion_radius", 0f)
 
-                detectionStatus.text =
-                    "ผลตรวจจับล่าสุด\n\n" +
-                    "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}\n" +
-                    "จำนวนจุดสี: $blueCount\n" +
-                    "ตำแหน่ง X: ${blueX.toInt()}  Y: ${blueY.toInt()}\n" +
-                    "รัศมี: ${blueRadius.toInt()} px\n\n" +
-                    "ความเร็วแนวนอน: ${blueVelocityX.toInt()} px/s\n" +
-                    "ความเร็วแนวตั้ง: ${blueVelocityY.toInt()} px/s\n" +
-                    "ความเร็วรวม: ${blueSpeed.toInt()} px/s\n" +
-                    "ตำแหน่งคาดการณ์ 0.25 วินาที:\n" +
-                    "X: ${bluePredictedX.toInt()}  Y: ${bluePredictedY.toInt()}\n\n" +
-                    "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}\n" +
-                    "จำนวนจุดสี: $yellowCount\n" +
-                    "ตำแหน่ง X: ${yellowX.toInt()}  Y: ${yellowY.toInt()}\n" +
-                    "รัศมี: ${yellowRadius.toInt()} px\n\n" +
-                    "ความเร็วแนวนอน: ${yellowVelocityX.toInt()} px/s\n" +
-                    "ความเร็วแนวตั้ง: ${yellowVelocityY.toInt()} px/s\n" +
-                    "ความเร็วรวม: ${yellowSpeed.toInt()} px/s\n" +
-                    "ความเร็วการขยายวง: ${yellowRadiusSpeed.toInt()} px/s\n" +
-                    "ตำแหน่งคาดการณ์ 0.25 วินาที:\n" +
-                    "X: ${yellowPredictedX.toInt()}  Y: ${yellowPredictedY.toInt()}\n" +
-                    "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\n\n" +
-                    "========== การวัดขอบวงแหวน ==========\n" +
-                    "รัศมีขอบด้านในวงฟ้า: ยังไม่ได้คำนวณ\n" +
-                    "รัศมีขอบด้านนอกวงเหลือง: ยังไม่ได้คำนวณ\n" +
-                    "ระยะใกล้สุดระหว่างจุดสีฟ้า-เหลือง: ${if (edgeValid) "${edgeGap.toInt()} px" else "ยังวัดไม่ได้"}\n" +
-                    "สัดส่วนจุดเหลืองที่พบจุดฟ้าใกล้เคียง: ${if (edgeValid) "$edgeConfidence%" else "ยังวัดไม่ได้"}\n" +
-                    "สถานะการวัด: ${if (edgeValid) "มีข้อมูลระยะใกล้สุด" else "ยังวัดไม่ชัด"}\n\n" +
-                    "========== ทดลองจับการเคลื่อนไหว ==========\n" +
-                    "จุดที่เปลี่ยนแปลงทั้งหมดในวง: $motionCount\n" +
-                    "จุดเคลื่อนไหวใกล้วงเหลือง: $motionTargetCount\n" +
-                    "พบกลุ่มเคลื่อนไหวของวงเหลือง: ${if (motionFound) "พบ" else "ไม่พบ"}\n" +
-                    "ตำแหน่งกลุ่ม: X ${motionX.toInt()}  Y ${motionY.toInt()}\n" +
-                    "ขนาดกลุ่มโดยประมาณ: ${motionRadius.toInt()} px\n\n" +
-                    "อัปเดตข้อมูลทุก 0.5 วินาที"
+                detectionStatus.text = when (selectedPanel) {
+                    "ring" ->
+                        "รายละเอียดวงแหวน\\n\\n" +
+                        "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}\\n" +
+                        "ตำแหน่ง X: ${blueX.toInt()}  Y: ${blueY.toInt()}\\n" +
+                        "รัศมี: ${blueRadius.toInt()} px\\n" +
+                        "ความเร็ว X/Y: ${blueVelocityX.toInt()} / ${blueVelocityY.toInt()} px/s\\n" +
+                        "ความเร็วรวม: ${blueSpeed.toInt()} px/s\\n\\n" +
+                        "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}\\n" +
+                        "ตำแหน่ง X: ${yellowX.toInt()}  Y: ${yellowY.toInt()}\\n" +
+                        "รัศมี: ${yellowRadius.toInt()} px\\n" +
+                        "ความเร็ว X/Y: ${yellowVelocityX.toInt()} / ${yellowVelocityY.toInt()} px/s\\n" +
+                        "ความเร็วรวม: ${yellowSpeed.toInt()} px/s\\n" +
+                        "ความเร็วการขยายวง: ${yellowRadiusSpeed.toInt()} px/s\\n" +
+                        "ตำแหน่งคาดการณ์: X ${yellowPredictedX.toInt()}  Y ${yellowPredictedY.toInt()}\\n" +
+                        "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\\n\\n" +
+                        "========== การวัดขอบวงแหวน ==========\\n" +
+                        "รัศมีขอบด้านในวงฟ้า: ยังไม่ได้คำนวณ\\n" +
+                        "รัศมีขอบด้านนอกวงเหลือง: ยังไม่ได้คำนวณ\\n" +
+                        "ระยะใกล้สุดระหว่างจุดสีฟ้า-เหลือง: ${if (edgeValid) "${edgeGap.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
+                        "สัดส่วนจุดเหลืองที่พบจุดฟ้าใกล้เคียง: ${if (edgeValid) "$edgeConfidence%" else "ยังวัดไม่ได้"}\\n" +
+                        "สถานะการวัด: ${if (edgeValid) "มีข้อมูลระยะใกล้สุด" else "ยังวัดไม่ชัด"}"
+
+                    "motion" ->
+                        "การตรวจจับการเคลื่อนไหว\\n\\n" +
+                        "จุดที่เปลี่ยนแปลงทั้งหมดในวง: $motionCount\\n" +
+                        "จุดเคลื่อนไหวใกล้วงเหลือง: $motionTargetCount\\n" +
+                        "พบกลุ่มเคลื่อนไหวของวงเหลือง: ${if (motionFound) "พบ" else "ไม่พบ"}\\n" +
+                        "ตำแหน่งกลุ่ม: X ${motionX.toInt()}  Y ${motionY.toInt()}\\n" +
+                        "ขนาดกลุ่มโดยประมาณ: ${motionRadius.toInt()} px\\n\\n" +
+                        "ข้อมูลนี้เป็นผลทดลอง ยังไม่ใช้สั่งกดอัตโนมัติ"
+
+                    else ->
+                        "ภาพรวมการตรวจจับ\\n\\n" +
+                        "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}  |  จุดสี: $blueCount\\n" +
+                        "ตำแหน่ง: X ${blueX.toInt()}  Y ${blueY.toInt()}  |  รัศมี: ${blueRadius.toInt()} px\\n\\n" +
+                        "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}  |  จุดสี: $yellowCount\\n" +
+                        "ตำแหน่ง: X ${yellowX.toInt()}  Y ${yellowY.toInt()}  |  รัศมี: ${yellowRadius.toInt()} px\\n\\n" +
+                        "การเคลื่อนไหวใกล้วงเหลือง: ${if (motionFound) "พบ" else "ยังไม่พบ"}\\n" +
+                        "สถานะระบบกดอัตโนมัติ: ปิดอยู่\\n\\n" +
+                        "เลือกหัวข้อด้านบนเพื่อดูข้อมูลละเอียด"
+                }
             }
 
             if (::autoStatus.isInitialized) {
@@ -210,6 +218,34 @@ class MainActivity : Activity() {
             }
         }
 
+        val panelButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        fun addPanelButton(label: String, panel: String) {
+            val button = Button(this).apply {
+                text = label
+                textSize = 12f
+                setOnClickListener {
+                    selectedPanel = panel
+                    handler.removeCallbacks(refreshResults)
+                    handler.post(refreshResults)
+                }
+            }
+            panelButtons.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+            )
+        }
+
+        addPanelButton("ภาพรวม", "overview")
+        addPanelButton("วงแหวน", "ring")
+        addPanelButton("เคลื่อนไหว", "motion")
+
         layout.addView(title)
         layout.addView(status)
         layout.addView(autoStatus)
@@ -217,6 +253,7 @@ class MainActivity : Activity() {
         layout.addView(stopButton)
         layout.addView(selfTestButton)
         layout.addView(testReport)
+        layout.addView(panelButtons)
         layout.addView(detectionStatus)
         layout.addView(accessibilityButton)
         layout.addView(captureButton)
