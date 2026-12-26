@@ -204,7 +204,7 @@ class ScreenCaptureService : Service() {
     private fun analyzeImage(image: Image) {
         val now = SystemClock.elapsedRealtime()
 
-        if (now - lastAnalysisTime < 50) return
+        if (now - lastAnalysisTime < 80) return
         lastAnalysisTime = now
 
         val plane = image.planes[0]
@@ -485,6 +485,36 @@ class ScreenCaptureService : Service() {
     }
 
     private fun measureRingEdges(
+        private fun releaseCapture(stopProjection: Boolean) {
+    handler.removeCallbacks(autoSafetyRelease)
+
+    try {
+        virtualDisplay?.release()
+    } catch (e: Exception) {
+        Log.e("FishingDetector", "ปล่อย VirtualDisplay ไม่สำเร็จ", e)
+    }
+    virtualDisplay = null
+
+    try {
+        imageReader?.setOnImageAvailableListener(null, null)
+        imageReader?.close()
+    } catch (e: Exception) {
+        Log.e("FishingDetector", "ปิด ImageReader ไม่สำเร็จ", e)
+    }
+    imageReader = null
+
+    val currentProjection = projection
+    projection = null
+
+    if (stopProjection && currentProjection != null) {
+        try {
+            currentProjection.unregisterCallback(projectionCallback)
+            currentProjection.stop()
+        } catch (e: Exception) {
+            Log.e("FishingDetector", "หยุด MediaProjection ไม่สำเร็จ", e)
+        }
+    }
+}
         blueMask: BooleanArray,
         yellowMask: BooleanArray,
         width: Int,
