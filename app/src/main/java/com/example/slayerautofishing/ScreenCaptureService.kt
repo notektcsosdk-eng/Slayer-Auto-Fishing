@@ -72,7 +72,10 @@ class ScreenCaptureService : Service() {
         val yellowOuterRadius: Float,
         val gap: Float,
         val confidence: Int,
-        val valid: Boolean
+        val valid: Boolean,
+        val centerOffset: Float,
+        val radiusDifference: Float,
+        val centered: Boolean
     )
 
     private var previousBlueX = 0f
@@ -478,6 +481,9 @@ class ScreenCaptureService : Service() {
             .putFloat("edge_gap", edgeResult.gap)
             .putInt("edge_confidence", edgeResult.confidence)
             .putBoolean("edge_valid", edgeResult.valid)
+            .putFloat("circle_center_offset", edgeResult.centerOffset)
+            .putFloat("circle_radius_difference", edgeResult.radiusDifference)
+            .putBoolean("circles_centered", edgeResult.centered)
 
             .putLong("last_analysis_time", now)
             .apply()
@@ -623,81 +629,39 @@ class ScreenCaptureService : Service() {
         yellow: CircleResult
     ): RingEdgeResult {
 
-        if (!blue.found || !yellow.found) {
-            return RingEdgeResult(0f, 0f, 0f, 0, false)
+        if (!blue.found || !yellow.found || blue.pixels < 20 || yellow.pixels < 20) {
+            return RingEdgeResult(0f, 0f, 0f, 0, false, 0f, 0f, false)
         }
 
-        // วัดระยะจากพิกเซลสีเหลืองไปยังพิกเซลสีฟ้าที่ใกล้ที่สุด
-        // ไม่ใช้จุดศูนย์กลางของกลุ่มสี เพราะกลุ่มสีอาจเป็นเพียงส่วนโค้ง
-        val maxDistancePx = 80f
-        val maxDistanceSquared = maxDistancePx * maxDistancePx
-        val searchCells = (maxDistancePx / step).toInt()
-        val yellowIndexes = ArrayList<Int>()
+        // เปรียบเทียบวงทั้งสองในฐานะวงกลม: วงเหลืองควรอยู่กึ่งกลาง
+        // วงฟ้า และมีรัศมีเล็กกว่าวงฟ้า ไม่ใช้ระยะจุดสีที่ใกล้กันที่สุด
+        val dx = blue.centerX - yellow.centerX
+        val dy = blue.centerY - yellow.centerY
+        val centerOffset = sqrt(dx * dx + dy * dy)
+        val radiusDifference = blue.radius - yellow.radius
 
-        for (i in yellowMask.indices) {
-            if (yellowMask[i]) yellowIndexes.add(i)
-        }
+        val scale = maxOf(blue.radius, yellow.radius, 1f)
+        val centerTolerance = maxOf(12f, scale * 0.12f)
+        val enoughSize = blue.radius > 8f && yellow.radius > 8f
+        val correctSizeOrder = radiusDifference > 0f
+        val centered = centerOffset <= centerTolerance && correctSizeOrder
 
-        if (yellowIndexes.isEmpty()) {
-            return RingEdgeResult(0f, 0f, 0f, 0, false)
-        }
-
-        val nearestDistances = ArrayList<Float>()
-        var matchedCount = 0
-
-        for (yellowIndex in yellowIndexes) {
-            val yellowX = yellowIndex % width
-            val yellowY = yellowIndex / width
-            var nearestSquared = maxDistanceSquared
-
-            val minX = maxOf(0, yellowX - searchCells)
-            val maxX = minOf(width - 1, yellowX + searchCells)
-            val minY = maxOf(0, yellowY - searchCells)
-            val maxY = minOf(height - 1, yellowY + searchCells)
-
-            for (blueY in minY..maxY) {
-                val dy = (blueY - yellowY) * step.toFloat()
-                val dySquared = dy * dy
-
-                if (dySquared > nearestSquared) continue
-
-                for (blueX in minX..maxX) {
-                    val blueIndex = blueY * width + blueX
-                    if (!blueMask[blueIndex]) continue
-
-                    val dx = (blueX - yellowX) * step.toFloat()
-                    val distanceSquared = dx * dx + dySquared
-
-                    if (distanceSquared < nearestSquared) {
-                        nearestSquared = distanceSquared
-                    }
-                }
-            }
-
-            if (nearestSquared < maxDistanceSquared) {
-                matchedCount++
-                nearestDistances.add(sqrt(nearestSquared.toFloat()))
-            }
-        }
-
-        if (nearestDistances.isEmpty()) {
-            return RingEdgeResult(0f, 0f, 0f, 0, false)
-        }
-
-        // ใช้ค่ามัธยฐานเพื่อลดผลจากจุดสีรบกวน
-        val sortedDistances = nearestDistances.sorted()
-        val medianGap = sortedDistances[sortedDistances.size / 2]
-        val confidence = matchedCount * 100 / yellowIndexes.size
-
-        // ต้องมีตัวอย่างเพียงพอและมีสัดส่วนการจับคู่ขั้นต่ำ
-        val valid = matchedCount >= 20 && confidence >= 20
+        // ค่าความเชื่อมั่นเป็นคะแนนคุณภาพเชิงเบื้องต้น ไม่ใช่ความน่าจะเป็น
+        val centerScore = (100f - (centerOffset / centerTolerance * 100f))
+            .coerceIn(0f, 100f)
+        val sizeScore = if (correctSizeOrder) 100f else 0f
+        val confidence = ((centerScore * 0.7f) + (sizeScore * 0.3f)).toInt()
+        val valid = enoughSize && blue.pixels >= 20 && yellow.pixels >= 20
 
         return RingEdgeResult(
-            blueInnerRadius = 0f,
-            yellowOuterRadius = 0f,
-            gap = if (valid) medianGap else 0f,
+            blueInnerRadius = blue.radius,
+            yellowOuterRadius = yellow.radius,
+            gap = centerOffset,
             confidence = if (valid) confidence else 0,
-            valid = valid
+            valid = valid,
+            centerOffset = centerOffset,
+            radiusDifference = radiusDifference,
+            centered = centered
         )
     }
 
