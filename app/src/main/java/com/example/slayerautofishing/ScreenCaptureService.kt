@@ -21,6 +21,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
