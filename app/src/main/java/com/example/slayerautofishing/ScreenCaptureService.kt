@@ -130,10 +130,16 @@ class ScreenCaptureService : Service() {
 
             projection = manager.getMediaProjection(resultCode, data)
 
-            val metrics = resources.displayMetrics
-            val width = metrics.widthPixels
-            val height = metrics.heightPixels
-            val density = metrics.densityDpi
+            val metrics = DisplayMetrics()
+val windowManager =
+    getSystemService(WINDOW_SERVICE) as WindowManager
+
+@Suppress("DEPRECATION")
+windowManager.defaultDisplay.getRealMetrics(metrics)
+
+val width = metrics.widthPixels
+val height = metrics.heightPixels
+val density = metrics.densityDpi
 
             imageReader = ImageReader.newInstance(
                 width,
