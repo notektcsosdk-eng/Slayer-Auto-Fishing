@@ -96,12 +96,12 @@ class MainActivity : Activity() {
                         "ตำแหน่งคาดการณ์: X ${yellowPredictedX.toInt()}  Y ${yellowPredictedY.toInt()}\\n" +
                         "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\\n\\n" +
                         "========== การเทียบวงกลม ==========\\n" +
-                        "รัศมีวงฟ้า: ${if (edgeValid) "${blueInnerRadius.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
+                        "ระยะเป้าหมายจากจุดศูนย์กลาง: ${if (edgeValid) "${blueInnerRadius.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
                         "รัศมีวงเหลือง: ${if (edgeValid) "${yellowOuterRadius.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
-                        "ระยะศูนย์กลางสองวง: ${if (edgeValid) "${centerOffset.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
-                        "ส่วนต่างรัศมี (ฟ้า - เหลือง): ${if (edgeValid) "${radiusDifference.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
+                        "ช่องว่างถึงเป้าหมาย (บวก=เหลืองยังไม่ถึง): ${if (edgeValid) "${edgeGap.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
+                        "ส่วนต่างระยะเป้าหมายกับรัศมีเหลือง: ${if (edgeValid) "${radiusDifference.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
                         "คะแนนจัดแนว: ${if (edgeValid) "$edgeConfidence/100" else "ยังวัดไม่ได้"}\\n" +
-                        "สถานะ: ${if (!edgeValid) "ข้อมูลไม่พอ" else if (circlesCentered) "วงเหลืองอยู่กึ่งกลางและเล็กกว่าวงฟ้า" else "วงยังไม่ตรงเงื่อนไข"}"
+                        "สถานะ: ${if (!edgeValid) "ยังวัดขอบวงเหลืองไม่ชัด" else if (circlesCentered) "ขอบวงเหลืองถึงเป้าหมายแล้ว" else if (edgeGap > 0f) "วงเหลืองยังขยายไม่ถึงเป้าหมาย" else "วงเหลืองเลยเป้าหมายแล้ว"}"
 
                     "motion" ->
                         "การตรวจจับการเคลื่อนไหว\\n\\n" +
