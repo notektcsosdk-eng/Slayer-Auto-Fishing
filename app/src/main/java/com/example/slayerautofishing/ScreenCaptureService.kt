@@ -570,8 +570,7 @@ class ScreenCaptureService : Service() {
     ) {
         if (!enabled ||
             !edge.valid ||
-            edge.confidence < 70 ||
-            !yellow.found
+            edge.confidence < 70
         ) {
             releaseAutomaticPress()
             return
