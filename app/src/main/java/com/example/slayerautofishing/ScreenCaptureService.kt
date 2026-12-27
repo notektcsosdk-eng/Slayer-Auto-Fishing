@@ -584,6 +584,18 @@ class ScreenCaptureService : Service() {
         handler.removeCallbacks(autoSafetyRelease)
         handler.postDelayed(autoSafetyRelease, 700L)
 
+        val waitingMessage = when {
+            !edge.valid -> "ตรวจจับขอบวงเหลืองไม่ได้"
+            edge.confidence < AutoPressController.MIN_CONFIDENCE ->
+                "ความชัดเจนไม่พอ (${edge.confidence}/100)"
+            edge.gap > AutoPressController.HOLD_GAP ->
+                "พบเป้าหมาย • กำลังสั่งกด"
+            edge.gap <= AutoPressController.RELEASE_GAP ->
+                "ขอบวงถึงเป้าหมาย • รอปล่อย"
+            else -> "กำลังติดตามระยะวงแหวน"
+        }
+        accessibility.showAutoWaitingStatus(waitingMessage)
+
         when (autoPressController.update(edge.valid, edge.confidence, edge.gap)) {
             AutoPressController.Action.HOLD -> {
                 val accepted = accessibility.holdScreen(touchX, touchY)
