@@ -44,6 +44,10 @@ class FishingAccessibilityService : AccessibilityService() {
         releaseScreen()
     }
 
+    fun showAutoWaitingStatus(message: String) {
+        detectionOverlay?.setAutoWaitingStatus(message)
+    }
+
     // เริ่มกดค้าง
     fun holdScreen(x: Float, y: Float): Boolean {
         if (isHolding || gesturePending) return isHolding
