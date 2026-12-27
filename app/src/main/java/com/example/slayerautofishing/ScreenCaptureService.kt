@@ -679,9 +679,10 @@ class ScreenCaptureService : Service() {
             return RingEdgeResult(0f, 0f, 0f, 0, false, 0f, 0f, false)
         }
 
-        // ขอบวงเหลืองอยู่ภายในเขตวงควบคุม แต่บางเครื่องอาจมีการคลาดเคลื่อน
-        // จากสเกลภาพจับหน้าจอ จึงเผื่อขอบด้านในไว้เล็กน้อย
-        val searchMinRadius = (minRadius - maxOf(24f, minRadius * 0.25f)).coerceAtLeast(12f)
+        // วงแหวนสีเหลืองของมินิเกมอยู่ด้านในวงควบคุมสีฟ้า
+        // ห้ามเริ่มค้นหาจากรัศมีวงใน เพราะจะตัดวงเหลืองจริงทิ้ง
+        // ค้นหาตั้งแต่ใกล้ศูนย์กลางจนถึงขอบวงควบคุมด้านนอก
+        val searchMinRadius = 12f
         // รวมพิกเซลเป็นแถบรัศมีละ 6 px เพื่อรองรับการสุ่มภาพทุก 4 px
         val binSize = 6f
         val binCount = (maxRadius / binSize).toInt() + 2
