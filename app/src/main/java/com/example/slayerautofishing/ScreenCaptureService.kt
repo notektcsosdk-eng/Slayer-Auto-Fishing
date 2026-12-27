@@ -38,9 +38,7 @@ class ScreenCaptureService : Service() {
     private var lastNotificationTime = 0L
 
     // ระบบกดอัตโนมัติยังปิดไว้
-    private var autoPressing = false
-    private var autoHoldFrames = 0
-    private var autoReleaseFrames = 0
+    private val autoPressController = AutoPressController()
 
     private val autoSafetyRelease = Runnable {
         releaseAutomaticPress()
@@ -570,62 +568,50 @@ class ScreenCaptureService : Service() {
         touchY: Float,
         enabled: Boolean
     ) {
-        if (!enabled ||
-            !edge.valid ||
-            edge.confidence < 70
-        ) {
-            releaseAutomaticPress()
-            return
-        }
-
         val accessibility = FishingAccessibilityService.instance
-
-        if (accessibility == null) {
-            releaseAutomaticPress()
-            return
+        if (accessibility != null &&
+            autoPressController.isPressing &&
+            !accessibility.isGestureActive
+        ) {
+            autoPressController.onGestureLost()
         }
 
-        if (autoPressing && !accessibility.isGestureActive) {
-            autoPressing = false
-            autoHoldFrames = 0
+        if (!enabled || accessibility == null) {
+            releaseAutomaticPress()
+            return
         }
 
         handler.removeCallbacks(autoSafetyRelease)
         handler.postDelayed(autoSafetyRelease, 700L)
 
-        if (edge.gap > 18f) {
-            autoHoldFrames++
-            autoReleaseFrames = 0
-            if (!autoPressing && autoHoldFrames >= 2) {
-                autoPressing = accessibility.holdScreen(touchX, touchY)
-                autoHoldFrames = 0
-                if (autoPressing) {
+        when (autoPressController.update(edge.valid, edge.confidence, edge.gap)) {
+            AutoPressController.Action.HOLD -> {
+                val accepted = accessibility.holdScreen(touchX, touchY)
+                autoPressController.onHoldResult(accepted)
+                if (accepted) {
                     Log.i("AutoFishing", "เริ่มกดค้าง gap=${edge.gap}")
                 } else {
                     Log.w("AutoFishing", "เริ่มกดค้างไม่สำเร็จ")
                 }
             }
-        } else if (edge.gap <= 8f) {
-            autoReleaseFrames++
-            autoHoldFrames = 0
-            if (autoPressing && autoReleaseFrames >= 2) {
+            AutoPressController.Action.RELEASE -> {
                 accessibility.releaseScreen()
-                autoPressing = false
-                autoReleaseFrames = 0
                 Log.i("AutoFishing", "ปล่อยนิ้ว gap=${edge.gap}")
             }
-        } else {
-            autoHoldFrames = 0
-            autoReleaseFrames = 0
+            AutoPressController.Action.NONE -> Unit
         }
     }
 
     private fun releaseAutomaticPress() {
         handler.removeCallbacks(autoSafetyRelease)
-        FishingAccessibilityService.instance?.releaseScreen()
-        autoPressing = false
-        autoHoldFrames = 0
-        autoReleaseFrames = 0
+        val shouldRelease = autoPressController.forceRelease() ==
+            AutoPressController.Action.RELEASE
+        if (shouldRelease) {
+            FishingAccessibilityService.instance?.releaseScreen()
+        } else {
+            // Also clear any pending gesture if Android is still completing dispatch.
+            FishingAccessibilityService.instance?.releaseScreen()
+        }
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
