@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
@@ -332,6 +333,19 @@ class MainActivity : Activity() {
 
         if (!prefs.getBoolean("ring_enabled", false)) {
             autoStatus.text = "ยังเริ่มไม่ได้: กรุณาตั้งค่าวงขอบเขตให้เรียบร้อยก่อน"
+            return
+        }
+
+        // ต้องมีเฟรมภาพจริงจากบริการจับภาพล่าสุดก่อนเปิดระบบกด
+        val lastFrameTime = prefs.getLong("last_analysis_time", 0L)
+        val frameAge = if (lastFrameTime > 0L) {
+            SystemClock.elapsedRealtime() - lastFrameTime
+        } else {
+            Long.MAX_VALUE
+        }
+        if (frameAge < 0L || frameAge > 2000L) {
+            autoStatus.text =
+                "ยังเริ่มไม่ได้: ไม่พบภาพหน้าจอล่าสุด กรุณาอนุญาตจับภาพและรอให้ระบบอ่านภาพก่อน"
             return
         }
 
