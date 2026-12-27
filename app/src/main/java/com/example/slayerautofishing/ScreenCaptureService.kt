@@ -585,6 +585,11 @@ class ScreenCaptureService : Service() {
             return
         }
 
+        if (autoPressing && !accessibility.isGestureActive) {
+            autoPressing = false
+            autoHoldFrames = 0
+        }
+
         handler.removeCallbacks(autoSafetyRelease)
         handler.postDelayed(autoSafetyRelease, 700L)
 
@@ -592,10 +597,13 @@ class ScreenCaptureService : Service() {
             autoHoldFrames++
             autoReleaseFrames = 0
             if (!autoPressing && autoHoldFrames >= 2) {
-                accessibility.holdScreen(touchX, touchY)
-                autoPressing = true
+                autoPressing = accessibility.holdScreen(touchX, touchY)
                 autoHoldFrames = 0
-                Log.i("AutoFishing", "เริ่มกดค้าง gap=${edge.gap}")
+                if (autoPressing) {
+                    Log.i("AutoFishing", "เริ่มกดค้าง gap=${edge.gap}")
+                } else {
+                    Log.w("AutoFishing", "เริ่มกดค้างไม่สำเร็จ")
+                }
             }
         } else if (edge.gap <= 8f) {
             autoReleaseFrames++
