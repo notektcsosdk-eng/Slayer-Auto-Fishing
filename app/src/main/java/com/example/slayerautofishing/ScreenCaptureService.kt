@@ -491,9 +491,22 @@ class ScreenCaptureService : Service() {
             .apply()
 
         // บังคับปิดระบบกดอัตโนมัติ
+        // จุดแตะควบคุมอยู่กลางวงขอบเขตที่ผู้ใช้สร้างไว้
+        // ไม่ใช้ตำแหน่งตัวปลา/ตัวเบ็ดเป็นพิกัดแตะ
+        val pressX = ringCenterX
+        val pressY = ringCenterY
+
+        prefs.edit()
+            .putFloat("auto_touch_x", pressX)
+            .putFloat("auto_touch_y", pressY)
+            .putBoolean("auto_touch_point_valid", ringReady)
+            .apply()
+
         updateAutomaticPress(
             edgeResult,
             yellowCircle,
+            pressX,
+            pressY,
             false
         )
 
@@ -544,6 +557,8 @@ class ScreenCaptureService : Service() {
     private fun updateAutomaticPress(
         edge: RingEdgeResult,
         yellow: CircleResult,
+        touchX: Float,
+        touchY: Float,
         enabled: Boolean
     ) {
         if (!enabled ||
@@ -567,8 +582,8 @@ class ScreenCaptureService : Service() {
 
         if (edge.gap > 18f && !autoPressing) {
             accessibility.holdScreen(
-                yellow.centerX,
-                yellow.centerY
+                touchX,
+                touchY
             )
 
             autoPressing = true
