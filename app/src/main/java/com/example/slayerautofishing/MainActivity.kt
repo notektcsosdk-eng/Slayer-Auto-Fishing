@@ -73,6 +73,9 @@ class MainActivity : Activity() {
                 val motionX = prefs.getFloat("motion_center_x", 0f)
                 val motionY = prefs.getFloat("motion_center_y", 0f)
                 val motionRadius = prefs.getFloat("motion_radius", 0f)
+                val autoTouchX = prefs.getFloat("auto_touch_x", 0f)
+                val autoTouchY = prefs.getFloat("auto_touch_y", 0f)
+                val autoTouchValid = prefs.getBoolean("auto_touch_point_valid", false)
 
                 detectionStatus.text = when (selectedPanel) {
                     "ring" ->
@@ -114,6 +117,7 @@ class MainActivity : Activity() {
                         "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}  |  จุดสี: $yellowCount\\n" +
                         "ตำแหน่ง: X ${yellowX.toInt()}  Y ${yellowY.toInt()}  |  รัศมี: ${yellowRadius.toInt()} px\\n\\n" +
                         "การเคลื่อนไหวใกล้วงเหลือง: ${if (motionFound) "พบ" else "ยังไม่พบ"}\\n" +
+                        "ตำแหน่งแตะควบคุม: ${if (autoTouchValid) "X ${autoTouchX.toInt()} Y ${autoTouchY.toInt()} (กลางวงขอบเขต)" else "ยังไม่มีวงขอบเขต"}\\n" +
                         "สถานะระบบกดอัตโนมัติ: ปิดอยู่\\n\\n" +
                         "เลือกหัวข้อด้านบนเพื่อดูข้อมูลละเอียด"
                 }
