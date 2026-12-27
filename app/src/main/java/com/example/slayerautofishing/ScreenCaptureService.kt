@@ -238,6 +238,8 @@ class ScreenCaptureService : Service() {
 
         val blueMask = BooleanArray(total)
         val yellowMask = BooleanArray(total)
+        // ค้นหาสีเหลืองทั่วหน้าจอ แยกจากเขตวงแหวน เพื่อไม่ให้เป้าหมายหายเมื่ออยู่นอกเขต
+        val yellowGlobalMask = BooleanArray(total)
         val motionMask = BooleanArray(total)
         if (previousLuma.size != total) {
             previousLuma = ByteArray(total)
@@ -306,7 +308,10 @@ class ScreenCaptureService : Service() {
                 val isBlue = blue > 110 && blue > red * 1.25 && blue > green * 1.05
                 val isYellow = red > 150 && green > 110 && blue < 130 && red > blue * 1.4
                 if (isBlue) blueScreenCount++
-                if (isYellow) yellowScreenCount++
+                if (isYellow) {
+                    yellowScreenCount++
+                    yellowGlobalMask[position] = true
+                }
 
                 // ถ้าไม่มีข้อมูลวงแหวน จะไม่นำพิกัดไปใช้ตรวจจับเป้าหมาย
                 if (!ringReady) continue
@@ -415,7 +420,7 @@ class ScreenCaptureService : Service() {
         )
 
         val yellowCircle = findMarkerGroup(
-            yellowMask,
+            yellowGlobalMask,
             gridWidth,
             gridHeight,
             step,
