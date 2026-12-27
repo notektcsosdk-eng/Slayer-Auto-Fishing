@@ -799,30 +799,23 @@ private fun findMarkerGroup(
     previousY: Float,
     hasPrevious: Boolean
 ): CircleResult {
+    // First pass: connected components for markers separated from the ring.
     val visited = BooleanArray(mask.size)
     val queue = IntArray(mask.size)
-
     var bestCount = 0
     var bestX = 0f
     var bestY = 0f
     var bestRadius = 0f
     var bestDistance = Float.MAX_VALUE
     var bestShapeScore = Float.NEGATIVE_INFINITY
-
-    // ผ่อนคลายขนาดวัตถุ เพราะไอคอนปลาและเบ็ดอาจยาว/ใหญ่กว่าที่คาด
-    // แต่ยังตัดกลุ่มที่ครอบคลุมวงแหวนทั้งวงออก
-    val minSide = 8f
-    val maxSide = 180f
-    val maxJump = 360f
+    val maxJump = 120f
 
     for (start in mask.indices) {
         if (!mask[start] || visited[start]) continue
-
         var head = 0
         var tail = 0
         queue[tail++] = start
         visited[start] = true
-
         var count = 0
         var minX = width
         var maxX = 0
@@ -842,7 +835,6 @@ private fun findMarkerGroup(
             maxX = maxOf(maxX, gx)
             minY = minOf(minY, gy)
             maxY = maxOf(maxY, gy)
-
             for (dy in -1..1) {
                 val ny = gy + dy
                 if (ny !in 0 until height) continue
@@ -859,40 +851,29 @@ private fun findMarkerGroup(
             }
         }
 
-        if (count < 5) continue
-
+        if (count < 5 || count > 2200) continue
         val boxWidth = (maxX - minX + 1) * step.toFloat()
         val boxHeight = (maxY - minY + 1) * step.toFloat()
         val largestSide = maxOf(boxWidth, boxHeight)
         val smallestSide = minOf(boxWidth, boxHeight)
-
-        // ตัดวงแหวนและเส้นยาวออก เหลือเฉพาะกลุ่มที่มีขนาดใกล้เคียงไอคอน
-        if (largestSide !in minSide..maxSide) continue
-        if (smallestSide < minSide) continue
-        if (largestSide / smallestSide > 5.0f) continue
-        if (count > 2200) continue
+        if (largestSide !in 8f..180f || smallestSide < 8f) continue
+        if (largestSide / smallestSide > 5f) continue
 
         val centerX = (sumX / count * step).toFloat()
         val centerY = (sumY / count * step).toFloat()
         val dx = centerX - previousX
         val dy = centerY - previousY
         val distance = sqrt(dx * dx + dy * dy)
-
         if (hasPrevious && distance > maxJump) continue
-
         val boxCells = ((maxX - minX + 1) * (maxY - minY + 1)).coerceAtLeast(1)
-        val fillRatio = count.toFloat() / boxCells.toFloat()
-        // ให้คะแนนกลุ่มที่มีความหนาแน่นดี แต่ไม่ปฏิเสธไอคอนที่มีรูปร่างยาว
-        val shapeScore = count.toFloat() * (0.35f + fillRatio)
-
-        val isBetter = if (hasPrevious) {
-            distance < bestDistance ||
-                (distance == bestDistance && shapeScore > bestShapeScore)
+        val fillRatio = count.toFloat() / boxCells
+        val shapeScore = count * (0.35f + fillRatio)
+        val better = if (hasPrevious) {
+            distance < bestDistance || (distance == bestDistance && shapeScore > bestShapeScore)
         } else {
             shapeScore > bestShapeScore
         }
-
-        if (isBetter) {
+        if (better) {
             bestCount = count
             bestX = centerX
             bestY = centerY
@@ -902,22 +883,75 @@ private fun findMarkerGroup(
         }
     }
 
-    if (bestCount < 5) {
-        return CircleResult(
-            found = false,
-            centerX = if (hasPrevious) previousX else 0f,
-            centerY = if (hasPrevious) previousY else 0f,
-            radius = 0f,
-            pixels = 0
-        )
+    if (bestCount >= 5) {
+        return CircleResult(true, bestX, bestY, bestRadius, bestCount)
     }
 
+    // Fallback: if the fish/hook touches its colored ring, the connected
+    // component can become enormous. Find a dense local patch instead.
+    val stride = width + 1
+    val integral = IntArray((width + 1) * (height + 1))
+    for (y in 0 until height) {
+        var rowSum = 0
+        for (x in 0 until width) {
+            if (mask[y * width + x]) rowSum++
+            integral[(y + 1) * stride + x + 1] =
+                integral[y * stride + x + 1] + rowSum
+        }
+    }
+
+    val radius = 6
+    val area = (radius * 2 + 1) * (radius * 2 + 1)
+    var patchScore = Float.NEGATIVE_INFINITY
+    var patchCount = 0
+    var patchX = 0f
+    var patchY = 0f
+    var cy = radius
+    while (cy < height - radius) {
+        var cx = radius
+        while (cx < width - radius) {
+            val left = cx - radius
+            val top = cy - radius
+            val right = cx + radius + 1
+            val bottom = cy + radius + 1
+            val count = integral[bottom * stride + right] -
+                integral[top * stride + right] -
+                integral[bottom * stride + left] +
+                integral[top * stride + left]
+            if (count >= 10) {
+                val density = count.toFloat() / area
+                if (density >= 0.08f) {
+                    val px = cx * step.toFloat()
+                    val py = cy * step.toFloat()
+                    val dx = px - previousX
+                    val dy = py - previousY
+                    val distance = sqrt(dx * dx + dy * dy)
+                    if (!hasPrevious || distance <= maxJump) {
+                        val score = density * 100f + count * 0.015f -
+                            if (hasPrevious) distance * 0.12f else 0f
+                        if (score > patchScore) {
+                            patchScore = score
+                            patchCount = count
+                            patchX = px
+                            patchY = py
+                        }
+                    }
+                }
+            }
+            cx += 2
+        }
+        cy += 2
+    }
+
+    if (patchCount >= 10) {
+        return CircleResult(true, patchX, patchY, radius * step.toFloat(), patchCount)
+    }
     return CircleResult(
-        found = true,
-        centerX = bestX,
-        centerY = bestY,
-        radius = bestRadius,
-        pixels = bestCount
+        false,
+        if (hasPrevious) previousX else 0f,
+        if (hasPrevious) previousY else 0f,
+        0f,
+        0
     )
 }
 
