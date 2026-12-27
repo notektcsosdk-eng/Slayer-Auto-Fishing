@@ -30,8 +30,11 @@ class DetectionOverlayController(
 
     private var ringView: RingView? = null
     private var panelView: LinearLayout? = null
+    private var pressStatusView: TextView? = null
     private var ringParams: WindowManager.LayoutParams? = null
     private var panelParams: WindowManager.LayoutParams? = null
+    private var pressStatusParams: WindowManager.LayoutParams? = null
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private var screenWidth = 0
     private var screenHeight = 0
@@ -95,6 +98,8 @@ class DetectionOverlayController(
             windowManager.addView(ring, rp)
 
             createControlPanel()
+            createPressStatus()
+            setAutoPressing(false)
             updateRing()
             saveSettings()
 
@@ -204,6 +209,55 @@ class DetectionOverlayController(
         windowManager.addView(panel, pp)
     }
 
+    private fun createPressStatus() {
+        val status = TextView(service).apply {
+            text = "● รอการกด"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(12f), dp(8f), dp(12f), dp(8f))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(220, 75, 75, 75))
+                cornerRadius = dp(18f).toFloat()
+            }
+            elevation = dp(6f).toFloat()
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(14f)
+            y = dp(70f)
+        }
+
+        pressStatusView = status
+        pressStatusParams = params
+        windowManager.addView(status, params)
+    }
+
+    // แสดงสถานะจากผลการ dispatch gesture จริง ไม่ใช่แค่สถานะเปิดระบบ
+    fun setAutoPressing(pressing: Boolean) {
+        mainHandler.post {
+            val status = pressStatusView ?: return@post
+            status.text = if (pressing) "● กำลังกดค้าง" else "● รอการกด"
+            status.background = GradientDrawable().apply {
+                setColor(
+                    if (pressing) Color.rgb(20, 145, 65)
+                    else Color.argb(220, 75, 75, 75)
+                )
+                cornerRadius = dp(18f).toFloat()
+            }
+            status.invalidate()
+        }
+    }
+
     private fun makeButton(label: String): TextView {
         return TextView(service).apply {
             text = label
@@ -240,6 +294,13 @@ class DetectionOverlayController(
         }
 
         try {
+            pressStatusView?.let {
+                windowManager.removeView(it)
+            }
+        } catch (_: Exception) {
+        }
+
+        try {
             panelView?.let {
                 windowManager.removeView(it)
             }
@@ -248,8 +309,10 @@ class DetectionOverlayController(
 
         ringView = null
         panelView = null
+        pressStatusView = null
         ringParams = null
         panelParams = null
+        pressStatusParams = null
     }
 
     private inner class RingView(context: Context) : View(context) {
