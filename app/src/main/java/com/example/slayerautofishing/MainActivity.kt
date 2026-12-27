@@ -37,6 +37,8 @@ class MainActivity : Activity() {
             if (::detectionStatus.isInitialized) {
                 val blueCount = prefs.getInt("blue_count", 0)
                 val yellowCount = prefs.getInt("yellow_count", 0)
+                val yellowScreenCount = prefs.getInt("yellow_screen_count", 0)
+                val blueScreenCount = prefs.getInt("blue_screen_count", 0)
                 val blueFound = prefs.getBoolean("blue_found", false)
                 val yellowFound = prefs.getBoolean("yellow_found", false)
                 val blueX = prefs.getFloat("blue_center_x", 0f)
@@ -112,9 +114,9 @@ class MainActivity : Activity() {
 
                     else ->
                         "ภาพรวมการตรวจจับ\\n\\n" +
-                        "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}  |  จุดสี: $blueCount\\n" +
+                        "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}  |  จุดในเขต: $blueCount | ทั้งจอ: $blueScreenCount\\n" +
                         "ตำแหน่ง: X ${blueX.toInt()}  Y ${blueY.toInt()}  |  รัศมี: ${blueRadius.toInt()} px\\n\\n" +
-                        "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}  |  จุดสี: $yellowCount\\n" +
+                        "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}  |  จุดในเขต: $yellowCount | ทั้งจอ: $yellowScreenCount\\n" +
                         "ตำแหน่ง: X ${yellowX.toInt()}  Y ${yellowY.toInt()}  |  รัศมี: ${yellowRadius.toInt()} px\\n\\n" +
                         "การเคลื่อนไหวใกล้วงเหลือง: ${if (motionFound) "พบ" else "ยังไม่พบ"}\\n" +
                         "ตำแหน่งแตะควบคุม: ${if (autoTouchValid) "X ${autoTouchX.toInt()} Y ${autoTouchY.toInt()} (กลางวงขอบเขต)" else "ยังไม่มีวงขอบเขต"}\\n" +
