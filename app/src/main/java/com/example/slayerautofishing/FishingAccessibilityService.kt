@@ -95,6 +95,7 @@ class FishingAccessibilityService : AccessibilityService() {
         if (accepted) {
             currentStroke = stroke
             isHolding = true
+            detectionOverlay?.setAutoPressing(true)
             return true
         } else {
             resetState()
@@ -188,6 +189,7 @@ class FishingAccessibilityService : AccessibilityService() {
     }
 
     private fun resetState() {
+        detectionOverlay?.setAutoPressing(false)
         isHolding = false
         gesturePending = false
         releaseRequested = false
