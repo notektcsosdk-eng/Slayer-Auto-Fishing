@@ -497,7 +497,6 @@ class ScreenCaptureService : Service() {
             .putLong("last_analysis_time", now)
             .apply()
 
-        // บังคับปิดระบบกดอัตโนมัติ
         // จุดแตะควบคุมอยู่กลางวงขอบเขตที่ผู้ใช้สร้างไว้
         // ไม่ใช้ตำแหน่งตัวปลา/ตัวเบ็ดเป็นพิกัดแตะ
         val pressX = ringCenterX
@@ -509,12 +508,13 @@ class ScreenCaptureService : Service() {
             .putBoolean("auto_touch_point_valid", ringReady)
             .apply()
 
+        val autoEnabled = prefs.getBoolean("auto_fishing_enabled", false)
         updateAutomaticPress(
             edgeResult,
             yellowCircle,
             pressX,
             pressY,
-            false
+            autoEnabled
         )
 
         Log.i(
