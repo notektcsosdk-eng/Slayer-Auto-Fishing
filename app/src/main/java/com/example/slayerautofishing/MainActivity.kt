@@ -176,10 +176,14 @@ class MainActivity : Activity() {
 
         // ปิดปุ่มเริ่มอัตโนมัติไว้ก่อน
         autoButton = Button(this).apply {
-            text = "ระบบกดอัตโนมัติปิดชั่วคราว"
-            isEnabled = false
+            text = "เริ่มระบบกดอัตโนมัติ"
+            isEnabled = true
             setOnClickListener {
-                stopAutomaticFishing()
+                if (prefs.getBoolean("auto_fishing_enabled", false)) {
+                    stopAutomaticFishing()
+                } else {
+                    startAutomaticFishing()
+                }
             }
         }
 
@@ -301,12 +305,40 @@ class MainActivity : Activity() {
     private fun updateAutoStatus() {
         if (!::autoStatus.isInitialized) return
 
-        autoStatus.text = "สถานะตกปลาอัตโนมัติ: ปิดชั่วคราว"
+        val enabled = prefs.getBoolean("auto_fishing_enabled", false)
+        autoStatus.text = if (enabled) {
+            "สถานะตกปลาอัตโนมัติ: เปิดอยู่ (หยุดได้ทุกเมื่อ)"
+        } else {
+            "สถานะตกปลาอัตโนมัติ: ปิดอยู่"
+        }
 
         if (::autoButton.isInitialized) {
-            autoButton.text = "ระบบกดอัตโนมัติปิดชั่วคราว"
-            autoButton.isEnabled = false
+            autoButton.text = if (enabled) {
+                "หยุดระบบกดอัตโนมัติ"
+            } else {
+                "เริ่มระบบกดอัตโนมัติ"
+            }
+            autoButton.isEnabled = true
         }
+    }
+
+    private fun startAutomaticFishing() {
+        if (!isAccessibilityEnabled() ||
+            FishingAccessibilityService.instance == null
+        ) {
+            autoStatus.text = "ยังเริ่มไม่ได้: กรุณาเปิดสิทธิ์การช่วยเหลือพิเศษก่อน"
+            return
+        }
+
+        if (!prefs.getBoolean("ring_enabled", false)) {
+            autoStatus.text = "ยังเริ่มไม่ได้: กรุณาตั้งค่าวงขอบเขตให้เรียบร้อยก่อน"
+            return
+        }
+
+        prefs.edit()
+            .putBoolean("auto_fishing_enabled", true)
+            .apply()
+        updateAutoStatus()
     }
 
     private fun stopAutomaticFishing() {
