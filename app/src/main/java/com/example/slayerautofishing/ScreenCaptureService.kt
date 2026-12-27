@@ -39,6 +39,8 @@ class ScreenCaptureService : Service() {
 
     // ระบบกดอัตโนมัติยังปิดไว้
     private var autoPressing = false
+    private var autoHoldFrames = 0
+    private var autoReleaseFrames = 0
 
     private val autoSafetyRelease = Runnable {
         releaseAutomaticPress()
@@ -586,19 +588,27 @@ class ScreenCaptureService : Service() {
         handler.removeCallbacks(autoSafetyRelease)
         handler.postDelayed(autoSafetyRelease, 700L)
 
-        if (edge.gap > 18f && !autoPressing) {
-            accessibility.holdScreen(
-                touchX,
-                touchY
-            )
-
-            autoPressing = true
-            Log.i("AutoFishing", "เริ่มกดค้าง gap=${edge.gap}")
-
-        } else if (edge.gap <= 8f && autoPressing) {
-            accessibility.releaseScreen()
-            autoPressing = false
-            Log.i("AutoFishing", "ปล่อยนิ้ว gap=${edge.gap}")
+        if (edge.gap > 18f) {
+            autoHoldFrames++
+            autoReleaseFrames = 0
+            if (!autoPressing && autoHoldFrames >= 2) {
+                accessibility.holdScreen(touchX, touchY)
+                autoPressing = true
+                autoHoldFrames = 0
+                Log.i("AutoFishing", "เริ่มกดค้าง gap=${edge.gap}")
+            }
+        } else if (edge.gap <= 8f) {
+            autoReleaseFrames++
+            autoHoldFrames = 0
+            if (autoPressing && autoReleaseFrames >= 2) {
+                accessibility.releaseScreen()
+                autoPressing = false
+                autoReleaseFrames = 0
+                Log.i("AutoFishing", "ปล่อยนิ้ว gap=${edge.gap}")
+            }
+        } else {
+            autoHoldFrames = 0
+            autoReleaseFrames = 0
         }
     }
 
@@ -606,6 +616,8 @@ class ScreenCaptureService : Service() {
         handler.removeCallbacks(autoSafetyRelease)
         FishingAccessibilityService.instance?.releaseScreen()
         autoPressing = false
+        autoHoldFrames = 0
+        autoReleaseFrames = 0
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
