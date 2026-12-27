@@ -26,6 +26,9 @@ class FishingAccessibilityService : AccessibilityService() {
 
     private var detectionOverlay: DetectionOverlayController? = null
 
+    val isGestureActive: Boolean
+        get() = isHolding || gesturePending
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -42,8 +45,8 @@ class FishingAccessibilityService : AccessibilityService() {
     }
 
     // เริ่มกดค้าง
-    fun holdScreen(x: Float, y: Float) {
-        if (isHolding || gesturePending) return
+    fun holdScreen(x: Float, y: Float): Boolean {
+        if (isHolding || gesturePending) return isHolding
 
         touchX = x
         touchY = y
@@ -92,8 +95,10 @@ class FishingAccessibilityService : AccessibilityService() {
         if (accepted) {
             currentStroke = stroke
             isHolding = true
+            return true
         } else {
             resetState()
+            return false
         }
     }
 
