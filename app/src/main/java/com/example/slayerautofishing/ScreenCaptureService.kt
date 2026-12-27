@@ -429,15 +429,20 @@ class ScreenCaptureService : Service() {
             hasPreviousYellow
         )
 
-        // จุดที่ 1: เพิ่ม edgeResult ต่อท้าย yellowCircle ทันที
-        val edgeResult = measureRingEdges(
-            blueMask,
-            yellowMask,
+        // วัดระยะจากจุดศูนย์กลางวงควบคุมถึงเป้าหมายสีฟ้า
+        // และหารัศมีขอบวงเหลืองจากกลุ่มพิกเซลสีเหลืองรอบจุดศูนย์กลางเดียวกัน
+        val edgeResult = measureRadialOverlap(
+            yellowGlobalMask,
             gridWidth,
             gridHeight,
             step,
             blueCircle,
-            yellowCircle
+            ringCenterX,
+            ringCenterY,
+            ringInner,
+            ringOuter,
+            scaleX,
+            scaleY
         )
 
         val blueMotion = calculateBlueMotion(blueCircle, now)
@@ -638,49 +643,108 @@ class ScreenCaptureService : Service() {
         super.onDestroy()
     }
 
-    private fun measureRingEdges(
-        blueMask: BooleanArray,
+    private fun measureRadialOverlap(
         yellowMask: BooleanArray,
         width: Int,
         height: Int,
         step: Int,
         blue: CircleResult,
-        yellow: CircleResult
+        centerX: Float,
+        centerY: Float,
+        minRadius: Float,
+        maxRadius: Float,
+        scaleX: Float,
+        scaleY: Float
     ): RingEdgeResult {
-
-        if (!blue.found || !yellow.found || blue.pixels < 20 || yellow.pixels < 20) {
+        if (!blue.found || scaleX <= 0f || scaleY <= 0f ||
+            maxRadius <= minRadius || maxRadius <= 0f
+        ) {
             return RingEdgeResult(0f, 0f, 0f, 0, false, 0f, 0f, false)
         }
 
-        // เปรียบเทียบวงทั้งสองในฐานะวงกลม: วงเหลืองควรอยู่กึ่งกลาง
-        // วงฟ้า และมีรัศมีเล็กกว่าวงฟ้า ไม่ใช้ระยะจุดสีที่ใกล้กันที่สุด
-        val dx = blue.centerX - yellow.centerX
-        val dy = blue.centerY - yellow.centerY
-        val centerOffset = sqrt(dx * dx + dy * dy)
-        val radiusDifference = blue.radius - yellow.radius
+        // แบ่งรัศมีเป็นช่องละ 4 พิกเซล แล้วสะสมพิกเซลเหลืองรอบวง
+        // วงจริงจะกระจายหลายทิศทาง ต่างจากไอคอน/ปุ่มสีเหลืองที่เป็นก้อนเดียว
+        val binSize = 4f
+        val binCount = (maxRadius / binSize).toInt() + 2
+        val histogram = IntArray(binCount)
+        val sectorCounts = Array(binCount) { IntArray(8) }
 
-        val scale = maxOf(blue.radius, yellow.radius, 1f)
-        val centerTolerance = maxOf(12f, scale * 0.12f)
-        val enoughSize = blue.radius > 8f && yellow.radius > 8f
-        val correctSizeOrder = radiusDifference > 0f
-        val centered = centerOffset <= centerTolerance && correctSizeOrder
+        for (gy in 0 until height) {
+            for (gx in 0 until width) {
+                val index = gy * width + gx
+                if (!yellowMask[index]) continue
 
-        // ค่าความเชื่อมั่นเป็นคะแนนคุณภาพเชิงเบื้องต้น ไม่ใช่ความน่าจะเป็น
-        val centerScore = (100f - (centerOffset / centerTolerance * 100f))
-            .coerceIn(0f, 100f)
-        val sizeScore = if (correctSizeOrder) 100f else 0f
-        val confidence = ((centerScore * 0.7f) + (sizeScore * 0.3f)).toInt()
-        val valid = enoughSize && blue.pixels >= 20 && yellow.pixels >= 20
+                val sx = gx * step * scaleX
+                val sy = gy * step * scaleY
+                val dx = sx - centerX
+                val dy = sy - centerY
+                val radius = sqrt(dx * dx + dy * dy)
+                if (radius < minRadius || radius > maxRadius) continue
+
+                val bin = (radius / binSize).toInt()
+                if (bin !in histogram.indices) continue
+                histogram[bin]++
+
+                var angle = kotlin.math.atan2(dy, dx)
+                if (angle < 0f) angle += (2f * Math.PI.toFloat())
+                val sector = ((angle / (2f * Math.PI.toFloat())) * 8f)
+                    .toInt().coerceIn(0, 7)
+                sectorCounts[bin][sector]++
+            }
+        }
+
+        var bestBin = -1
+        var bestScore = 0
+        for (bin in 1 until histogram.size - 1) {
+            val score = histogram[bin - 1] + histogram[bin] + histogram[bin + 1]
+            if (score > bestScore) {
+                bestScore = score
+                bestBin = bin
+            }
+        }
+
+        if (bestBin < 0) {
+            return RingEdgeResult(0f, 0f, 0f, 0, false, 0f, 0f, false)
+        }
+
+        val support = histogram[bestBin - 1] + histogram[bestBin] +
+            histogram[bestBin + 1]
+        val coveredSectors = (bestBin - 1..bestBin + 1)
+            .filter { it in sectorCounts.indices }
+            .flatMap { sectorCounts[it].indices.map { sector -> sectorCounts[it][sector] } }
+        val activeSectors = (0 until 8).count { sector ->
+            (bestBin - 1..bestBin + 1).any { bin ->
+                bin in sectorCounts.indices && sectorCounts[bin][sector] > 0
+            }
+        }
+
+        // ต้องมีพิกเซลเพียงพอและกระจายอย่างน้อย 5 ทิศทาง
+        // ป้องกันการเข้าใจผิดว่าไอคอนสีเหลืองก้อนเดียวคือขอบวง
+        if (support < 18 || activeSectors < 5) {
+            return RingEdgeResult(0f, 0f, 0f, 0, false, 0f, 0f, false)
+        }
+
+        val yellowRadius = bestBin * binSize
+        val targetX = blue.centerX * scaleX
+        val targetY = blue.centerY * scaleY
+        val targetRadius = sqrt(
+            (targetX - centerX) * (targetX - centerX) +
+            (targetY - centerY) * (targetY - centerY)
+        )
+        val gap = targetRadius - yellowRadius
+        val confidence = (support * 2).coerceIn(0, 100)
+        val tolerance = 6f
+        val aligned = kotlin.math.abs(gap) <= tolerance
 
         return RingEdgeResult(
-            blueInnerRadius = blue.radius,
-            yellowOuterRadius = yellow.radius,
-            gap = centerOffset,
-            confidence = if (valid) confidence else 0,
-            valid = valid,
-            centerOffset = centerOffset,
-            radiusDifference = radiusDifference,
-            centered = centered
+            blueInnerRadius = targetRadius,
+            yellowOuterRadius = yellowRadius,
+            gap = gap,
+            confidence = confidence,
+            valid = true,
+            centerOffset = 0f,
+            radiusDifference = gap,
+            centered = aligned
         )
     }
 
