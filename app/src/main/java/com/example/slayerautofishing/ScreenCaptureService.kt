@@ -305,7 +305,7 @@ class ScreenCaptureService : Service() {
                 val blue = buffer.get(index + 2).toInt() and 0xFF
 
                 // นับสีจากทั้งหน้าจอเพื่อแยกว่าไม่พบสีจริง หรือสีอยู่นอกเขตวง
-                val isBlue = blue > 110 && blue > red * 1.25 && blue > green * 1.05
+                val isBlue = blue > 110 && red > 30 && blue > red * 1.25 && blue > green * 1.05
                 val isYellow = red > 150 && green > 110 && blue < 130 && red > blue * 1.4
                 if (isBlue) blueScreenCount++
                 if (isYellow) {
