@@ -242,7 +242,7 @@ class DetectionOverlayController(
         windowManager.addView(status, params)
     }
 
-    // แสดงสถานะจากผลการ dispatch gesture จริง ไม่ใช่แค่สถานะเปิดระบบ
+    // สีเขียวแสดงเฉพาะเมื่อ Android รับคำสั่งกดค้างแล้ว
     fun setAutoPressing(pressing: Boolean) {
         mainHandler.post {
             val status = pressStatusView ?: return@post
@@ -252,6 +252,19 @@ class DetectionOverlayController(
                     if (pressing) Color.rgb(20, 145, 65)
                     else Color.argb(220, 75, 75, 75)
                 )
+                cornerRadius = dp(18f).toFloat()
+            }
+            status.invalidate()
+        }
+    }
+
+    // แสดงเหตุผลที่ยังไม่สั่งกด เพื่อไม่ให้ผู้ใช้เห็นคำว่า "รอการกด" อย่างเดียว
+    fun setAutoWaitingStatus(message: String) {
+        mainHandler.post {
+            val status = pressStatusView ?: return@post
+            status.text = "● $message"
+            status.background = GradientDrawable().apply {
+                setColor(Color.argb(230, 75, 75, 75))
                 cornerRadius = dp(18f).toFloat()
             }
             status.invalidate()
