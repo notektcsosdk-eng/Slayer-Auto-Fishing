@@ -662,9 +662,11 @@ class ScreenCaptureService : Service() {
             return RingEdgeResult(0f, 0f, 0f, 0, false, 0f, 0f, false)
         }
 
-        // แบ่งรัศมีเป็นช่องละ 4 พิกเซล แล้วสะสมพิกเซลเหลืองรอบวง
-        // วงจริงจะกระจายหลายทิศทาง ต่างจากไอคอน/ปุ่มสีเหลืองที่เป็นก้อนเดียว
-        val binSize = 4f
+        // ขอบวงเหลืองอยู่ภายในเขตวงควบคุม แต่บางเครื่องอาจมีการคลาดเคลื่อน
+        // จากสเกลภาพจับหน้าจอ จึงเผื่อขอบด้านในไว้เล็กน้อย
+        val searchMinRadius = (minRadius - maxOf(24f, minRadius * 0.25f)).coerceAtLeast(12f)
+        // รวมพิกเซลเป็นแถบรัศมีละ 6 px เพื่อรองรับการสุ่มภาพทุก 4 px
+        val binSize = 6f
         val binCount = (maxRadius / binSize).toInt() + 2
         val histogram = IntArray(binCount)
         val sectorCounts = Array(binCount) { IntArray(8) }
@@ -679,7 +681,7 @@ class ScreenCaptureService : Service() {
                 val dx = sx - centerX
                 val dy = sy - centerY
                 val radius = sqrt(dx * dx + dy * dy)
-                if (radius < minRadius || radius > maxRadius) continue
+                if (radius < searchMinRadius || radius > maxRadius) continue
 
                 val bin = (radius / binSize).toInt()
                 if (bin !in histogram.indices) continue
@@ -718,10 +720,9 @@ class ScreenCaptureService : Service() {
             }
         }
 
-        // ขอบวงในเกมอาจมองเห็นเพียงบางส่วน จึงไม่บังคับให้ครบ 5 ทิศทาง
-        // แต่ต้องกระจายอย่างน้อย 3 ทิศทางและมีจำนวนพิกเซลขั้นต่ำ
-        // เพื่อลดโอกาสนับก้อนสีเหลืองก้อนเดียวเป็นขอบวง
-        if (support < 8 || activeSectors < 3) {
+        // วงแหวนต้องกระจายหลายทิศทาง เพื่อไม่ให้ไอคอนเหลืองก้อนเดียว
+        // ถูกเข้าใจผิดว่าเป็นขอบวงจริง
+        if (support < 10 || activeSectors < 5) {
             return RingEdgeResult(0f, 0f, 0f, 0, false, 0f, 0f, false)
         }
 
@@ -733,7 +734,7 @@ class ScreenCaptureService : Service() {
             (targetY - centerY) * (targetY - centerY)
         )
         val gap = targetRadius - yellowRadius
-        val confidence = (support * 2).coerceIn(0, 100)
+        val confidence = (activeSectors * 12 + support).coerceIn(0, 100)
         val tolerance = 6f
         val aligned = kotlin.math.abs(gap) <= tolerance
 
