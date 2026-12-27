@@ -285,6 +285,8 @@ class ScreenCaptureService : Service() {
 
         var blueCount = 0
         var yellowCount = 0
+        var blueScreenCount = 0
+        var yellowScreenCount = 0
 
         for (gy in 0 until gridHeight) {
             val y = gy * step
@@ -293,28 +295,32 @@ class ScreenCaptureService : Service() {
                 val x = gx * step
                 val position = gy * gridWidth + gx
 
-                // ถ้าไม่มีข้อมูลวงแหวน จะไม่ตรวจจับ
-                if (!ringReady) continue
-
-                val screenX = x * scaleX
-                val screenY = y * scaleY
-
-                val dx = screenX - ringCenterX
-                val dy = screenY - ringCenterY
-                val distanceSquared = dx * dx + dy * dy
-
-                // ตรวจเฉพาะพื้นที่ระหว่างวงในและวงนอก
-                val inDetectionZone =
-                    distanceSquared >= innerSquared &&
-                    distanceSquared <= outerSquared
-
                 val index = y * rowStride + x * pixelStride
-
                 if (index + 2 >= buffer.limit()) continue
 
                 val red = buffer.get(index).toInt() and 0xFF
                 val green = buffer.get(index + 1).toInt() and 0xFF
                 val blue = buffer.get(index + 2).toInt() and 0xFF
+
+                // นับสีจากทั้งหน้าจอเพื่อแยกว่าไม่พบสีจริง หรือสีอยู่นอกเขตวง
+                val isBlue = blue > 110 && blue > red * 1.25 && blue > green * 1.05
+                val isYellow = red > 150 && green > 110 && blue < 130 && red > blue * 1.4
+                if (isBlue) blueScreenCount++
+                if (isYellow) yellowScreenCount++
+
+                // ถ้าไม่มีข้อมูลวงแหวน จะไม่นำพิกัดไปใช้ตรวจจับเป้าหมาย
+                if (!ringReady) continue
+
+                val screenX = x * scaleX
+                val screenY = y * scaleY
+                val dx = screenX - ringCenterX
+                val dy = screenY - ringCenterY
+                val distanceSquared = dx * dx + dy * dy
+
+                // เขตใช้งานระหว่างวงในและวงนอก
+                val inDetectionZone =
+                    distanceSquared >= innerSquared &&
+                    distanceSquared <= outerSquared
 
                 // เปรียบเทียบความสว่างกับเฟรมก่อนหน้า เฉพาะในเขตวงแหวน
                 val luma = (red * 30 + green * 59 + blue * 11) / 100
@@ -328,17 +334,6 @@ class ScreenCaptureService : Service() {
                 previousLuma[position] = luma.toByte()
 
                 if (!inDetectionZone) continue
-
-                val isBlue =
-                    blue > 110 &&
-                    blue > red * 1.25 &&
-                    blue > green * 1.05
-
-                val isYellow =
-                    red > 150 &&
-                    green > 110 &&
-                    blue < 130 &&
-                    red > blue * 1.4
 
                 if (isBlue) {
                     blueMask[position] = true
@@ -446,6 +441,8 @@ class ScreenCaptureService : Service() {
         prefs.edit()
             .putInt("blue_count", blueCount)
             .putInt("yellow_count", yellowCount)
+            .putInt("blue_screen_count", blueScreenCount)
+            .putInt("yellow_screen_count", yellowScreenCount)
             .putInt("motion_count", motionCount)
             .putInt("motion_target_count", yellowMotionCount)
             .putBoolean("motion_found", motionCircle.found)
