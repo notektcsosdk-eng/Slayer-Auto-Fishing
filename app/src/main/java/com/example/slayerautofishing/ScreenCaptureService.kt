@@ -906,6 +906,7 @@ private fun findMarkerGroup(
     var patchCount = 0
     var patchX = 0f
     var patchY = 0f
+    var patchRadius = 0f
     var cy = radius
     while (cy < height - radius) {
         var cx = radius
@@ -930,10 +931,33 @@ private fun findMarkerGroup(
                         val score = density * 100f + count * 0.015f -
                             if (hasPrevious) distance * 0.12f else 0f
                         if (score > patchScore) {
+                            // Use actual colored-pixel centroid and bounds, not
+                            // the fixed center/radius of the scan window.
+                            var sumX = 0.0
+                            var sumY = 0.0
+                            var minX = width
+                            var maxX = -1
+                            var minY = height
+                            var maxY = -1
+                            for (yy in top until bottom) {
+                                for (xx in left until right) {
+                                    if (mask[yy * width + xx]) {
+                                        sumX += xx
+                                        sumY += yy
+                                        minX = minOf(minX, xx)
+                                        maxX = maxOf(maxX, xx)
+                                        minY = minOf(minY, yy)
+                                        maxY = maxOf(maxY, yy)
+                                    }
+                                }
+                            }
                             patchScore = score
                             patchCount = count
-                            patchX = px
-                            patchY = py
+                            patchX = (sumX / count * step).toFloat()
+                            patchY = (sumY / count * step).toFloat()
+                            val spanX = (maxX - minX + 1) * step.toFloat()
+                            val spanY = (maxY - minY + 1) * step.toFloat()
+                            patchRadius = maxOf(spanX, spanY) / 2f
                         }
                     }
                 }
@@ -944,7 +968,7 @@ private fun findMarkerGroup(
     }
 
     if (patchCount >= 10) {
-        return CircleResult(true, patchX, patchY, radius * step.toFloat(), patchCount)
+        return CircleResult(true, patchX, patchY, patchRadius, patchCount)
     }
     return CircleResult(
         false,
