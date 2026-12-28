@@ -75,7 +75,7 @@ async function handleMcp(req, res) {
     }
     if (name === "get_screenshot") {
       if (!device.screenSharing || !device.screenshot) return jsonRpc(res, body.id, {isError:true,content:[{type:"text",text:"Screen sharing is not active or no screenshot has been received."}]});
-      return jsonRpc(res, body.id, {content:[{type:"text",text:"Latest screenshot is available as base64 image data.",mimeType:"image/jpeg",data:device.screenshot}]});
+      return jsonRpc(res, body.id, {content:[{type:"image",mimeType:"image/jpeg",data:device.screenshot}]});
     }
     return jsonRpc(res, body.id, {isError:true,content:[{type:"text",text:"Unknown tool."}]});
   }
