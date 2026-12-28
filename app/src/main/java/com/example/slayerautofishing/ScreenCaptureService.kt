@@ -231,7 +231,8 @@ class ScreenCaptureService : Service() {
         val rowStride = plane.rowStride
         val pixelStride = plane.pixelStride
 
-        val step = 4
+        // อ่านภาพถี่ขึ้นเพื่อไม่ให้ข้ามเส้นวงเหลืองที่บาง
+        val step = 2
         val gridWidth = (image.width + step - 1) / step
         val gridHeight = (image.height + step - 1) / step
         val total = gridWidth * gridHeight
