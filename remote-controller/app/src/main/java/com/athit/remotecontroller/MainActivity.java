@@ -123,8 +123,7 @@ public final class MainActivity extends Activity {
             return;
         }
         Intent service = new Intent(this, MiraOverlayService.class);
-        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
-        else startService(service);
+        startService(service);
         Toast.makeText(this,"กำลังแสดงตัวละคร MIRA",Toast.LENGTH_SHORT).show();
     }
 
