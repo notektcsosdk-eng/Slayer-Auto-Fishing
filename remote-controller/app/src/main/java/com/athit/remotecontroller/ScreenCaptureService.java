@@ -132,7 +132,7 @@ public final class ScreenCaptureService extends Service {
         active=false;
         if(display!=null){display.release();display=null;}
         if(reader!=null){reader.close();reader=null;}
-        if(projection!=null){projection.stop();projection=null;}
+        if(projection!=null){MediaProjection oldProjection=projection;projection=null;oldProjection.stop();}
         if(token!=null)uploader.execute(()->sendState(false,null));
         stopForeground(true);
     }
