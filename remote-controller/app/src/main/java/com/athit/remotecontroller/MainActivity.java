@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
 
         pairingCode = new EditText(this);
         pairingCode.setSingleLine(true); pairingCode.setInputType(2);
-        pairingCode.setHint("กรอกรหัสจับคู่ 6 หลักจากผู้ควบคุม"); root.addView(pairingCode);
+        pairingCode.setHint("กรอกรหัส PIN 6 หลัก"); root.addView(pairingCode);
 
         Button pairButton = new Button(this);
         pairButton.setText("จับคู่กับ Relay Server");
@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
         testStatus.setTextSize(15); testStatus.setPadding(0, 8, 0, 8); root.addView(testStatus);
 
         TextView safety = new TextView(this);
-        safety.setText("\nความปลอดภัย: รหัสจับคู่หมดอายุใน 5 นาที เก็บโทเคนไว้ในพื้นที่ส่วนตัวของแอป และปิดสิทธิ์ได้จากการตั้งค่า Android");
+        safety.setText("\nความปลอดภัย: ใช้ PIN ส่วนตัวเพื่อจับคู่ เก็บโทเคนไว้ในพื้นที่ส่วนตัวของแอป และปิดสิทธิ์ได้จากการตั้งค่า Android");
         safety.setTextSize(14); root.addView(safety);
         setContentView(root);
     }
@@ -82,10 +82,10 @@ public final class MainActivity extends Activity {
         network.execute(() -> {
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(API + "/api/device/pair").openConnection();
+                c = (HttpURLConnection) new URL(API + "/api/device/pair-with-pin").openConnection();
                 c.setRequestMethod("POST"); c.setConnectTimeout(10000); c.setReadTimeout(10000);
                 c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
-                byte[] body = new JSONObject().put("code", code).toString().getBytes(StandardCharsets.UTF_8);
+                byte[] body = new JSONObject().put("pin", code).toString().getBytes(StandardCharsets.UTF_8);
                 try (OutputStream os = c.getOutputStream()) { os.write(body); }
                 int status = c.getResponseCode();
                 java.io.InputStream in = status < 400 ? c.getInputStream() : c.getErrorStream();
@@ -97,7 +97,7 @@ public final class MainActivity extends Activity {
                         .putString("deviceToken", result.getString("deviceToken")).apply();
                     runOnUiThread(() -> pairingStatus.setText("จับคู่สำเร็จ รหัสอุปกรณ์: " + result.optString("deviceId")));
                 } else {
-                    runOnUiThread(() -> pairingStatus.setText("จับคู่ไม่สำเร็จ: รหัสไม่ถูกต้องหรือหมดอายุ"));
+                    runOnUiThread(() -> pairingStatus.setText("จับคู่ไม่สำเร็จ: PIN ไม่ถูกต้อง หรือเซิร์ฟเวอร์ยังไม่พร้อม"));
                 }
             } catch (Exception ex) {
                 runOnUiThread(() -> pairingStatus.setText("เชื่อมต่อไม่ได้: " + ex.getClass().getSimpleName()));
