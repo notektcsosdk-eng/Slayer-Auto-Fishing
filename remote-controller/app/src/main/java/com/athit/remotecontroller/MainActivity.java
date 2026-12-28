@@ -74,6 +74,13 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2); hp.topMargin=12; hero.addView(hello,hp);
         LinearLayout.LayoutParams heroLp=new LinearLayout.LayoutParams(-1,-2); heroLp.topMargin=16; body.addView(hero,heroLp);
 
+        Button showMira=action("ให้มีร่าลอยบนหน้าจอ");
+        showMira.setOnClickListener(v->enableMiraOverlay());
+        LinearLayout.LayoutParams overlayLp=new LinearLayout.LayoutParams(-1,-2); overlayLp.topMargin=12; body.addView(showMira,overlayLp);
+        Button hideMira=action("ซ่อนตัวละครมีร่า");
+        hideMira.setOnClickListener(v->stopService(new Intent(this,MiraOverlayService.class)));
+        body.addView(hideMira);
+
         TextView ai=label("● ระบบ AI ยังไม่ได้เชื่อมต่อ",14,Color.rgb(255,204,120),true);
         LinearLayout.LayoutParams aip=new LinearLayout.LayoutParams(-1,-2); aip.topMargin=16; body.addView(ai,aip);
         TextView note=label("ตัวละครและเสียงทักทายเป็นส่วนแรกของแอป ส่วนสมอง AI การมองเห็นหน้าจอ และระบบช่วยเล่นเกมกำลังพัฒนาต่อ โดยจะไม่แสดงว่าทำงานสำเร็จจนกว่าจะทดสอบได้จริง",13,muted,false);
@@ -105,6 +112,20 @@ public final class MainActivity extends Activity {
         TextView footer=label("การควบคุมเกมและแชร์ภาพหน้าจอจะเปิดได้เมื่อผู้ใช้อนุญาต session บนมือถือเท่านั้น",12,muted,false);
         LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2); fp.topMargin=18; body.addView(footer,fp);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,-1)); setContentView(root);
+    }
+
+    private void enableMiraOverlay() {
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            Intent permission = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(permission);
+            Toast.makeText(this,"อนุญาตให้ MIRA แสดงทับแอปอื่น แล้วกลับมากดปุ่มอีกครั้ง",Toast.LENGTH_LONG).show();
+            return;
+        }
+        Intent service = new Intent(this, MiraOverlayService.class);
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+        else startService(service);
+        Toast.makeText(this,"กำลังแสดงตัวละคร MIRA",Toast.LENGTH_SHORT).show();
     }
 
     private void refreshServiceStatus() {
