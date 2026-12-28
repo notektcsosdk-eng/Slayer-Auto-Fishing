@@ -17,6 +17,8 @@ import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import org.json.JSONObject;
@@ -38,6 +40,8 @@ public final class ScreenCaptureService extends Service {
     private MediaProjection projection;
     private VirtualDisplay display;
     private ImageReader reader;
+    private HandlerThread captureThread;
+    private Handler captureHandler;
     private final ExecutorService uploader=Executors.newSingleThreadExecutor();
     private long lastUpload=0;
     private int screenWidth=0, screenHeight=0;
@@ -72,7 +76,10 @@ public final class ScreenCaptureService extends Service {
             int width=metrics.widthPixels,height=metrics.heightPixels,density=metrics.densityDpi;
             screenWidth=width; screenHeight=height;
             reader=ImageReader.newInstance(width,height,PixelFormat.RGBA_8888,3);
-            reader.setOnImageAvailableListener(this::onImage,null);
+            captureThread=new HandlerThread("MiraScreenCapture");
+            captureThread.start();
+            captureHandler=new Handler(captureThread.getLooper());
+            reader.setOnImageAvailableListener(this::onImage,captureHandler);
             display=projection.createVirtualDisplay("MiraScreenShare",width,height,density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,null);
             active=true;
@@ -137,6 +144,7 @@ public final class ScreenCaptureService extends Service {
         getSharedPreferences("remote",MODE_PRIVATE).edit().putBoolean("controlEnabled",false).apply();
         if(display!=null){display.release();display=null;}
         if(reader!=null){reader.close();reader=null;}
+        if(captureThread!=null){captureThread.quitSafely();captureThread=null;captureHandler=null;}
         if(projection!=null){MediaProjection oldProjection=projection;projection=null;oldProjection.stop();}
         if(token!=null)uploader.execute(()->sendState(false,null));
         stopForeground(true);
