@@ -86,7 +86,7 @@ public final class RemoteAccessibilityService extends AccessibilityService {
             c.setRequestProperty("Authorization", "Bearer " + token);
             JSONObject state = new JSONObject()
                 .put("accessibilityEnabled", isAvailable())
-                .put("controlEnabled", false)
+                .put("controlEnabled", getSharedPreferences("remote", MODE_PRIVATE).getBoolean("controlEnabled", false))
                 .put("screenSharing", ScreenCaptureService.isActive())
                 .put("lastPollAt", System.currentTimeMillis());
             byte[] body = new JSONObject().put("deviceId", deviceId).put("state", state)
