@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     private EditText pairingCode;
     private boolean ttsReady;
     private static final int SCREEN_CAPTURE_REQUEST=7201;
-    private TextView screenStatus;
+    private TextView screenStatus, controlStatus;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -89,6 +89,11 @@ public final class MainActivity extends Activity {
         Button stopShare=action("หยุดแชร์หน้าจอ");
         stopShare.setOnClickListener(v->stopScreenShare()); body.addView(stopShare);
         screenStatus=label("",13,muted,false); body.addView(screenStatus);
+        Button enableControl=action("เปิดโหมดช่วยเล่น");
+        enableControl.setOnClickListener(v->setControlSession(true)); body.addView(enableControl);
+        Button disableControl=action("หยุดให้มีร่าควบคุม");
+        disableControl.setOnClickListener(v->setControlSession(false)); body.addView(disableControl);
+        controlStatus=label("",13,muted,false); body.addView(controlStatus);
 
         TextView pinLabel=label("รหัสจับคู่ Relay",14,ink,true);
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2); pp.topMargin=14; body.addView(pinLabel,pp);
@@ -105,7 +110,20 @@ public final class MainActivity extends Activity {
     private void refreshServiceStatus() {
         if(serviceStatus!=null) serviceStatus.setText(RemoteAccessibilityService.isAvailable()?"● Accessibility เปิดใช้งานแล้ว":"○ ยังไม่ได้เปิด Accessibility");
         if(screenStatus!=null) screenStatus.setText(ScreenCaptureService.isActive()?"● กำลังแชร์หน้าจอ":"○ ยังไม่ได้แชร์หน้าจอ");
+        if(controlStatus!=null) controlStatus.setText(getSharedPreferences("remote",MODE_PRIVATE).getBoolean("controlEnabled",false)?"● เปิดโหมดช่วยเล่นอยู่":"○ ปิดการควบคุมระยะไกล");
     }
+    private void setControlSession(boolean enabled) {
+        if(enabled) {
+            String token=getSharedPreferences("remote",MODE_PRIVATE).getString("deviceToken",null);
+            if(token==null){Toast.makeText(this,"กรุณาจับคู่มือถือก่อน",Toast.LENGTH_LONG).show();return;}
+            if(!RemoteAccessibilityService.isAvailable()){Toast.makeText(this,"กรุณาเปิด Accessibility ก่อน",Toast.LENGTH_LONG).show();return;}
+            if(!ScreenCaptureService.isActive()){Toast.makeText(this,"กรุณาอนุญาตแชร์หน้าจอก่อน",Toast.LENGTH_LONG).show();return;}
+        }
+        getSharedPreferences("remote",MODE_PRIVATE).edit().putBoolean("controlEnabled",enabled).apply();
+        refreshServiceStatus();
+        Toast.makeText(this,enabled?"เปิดโหมดช่วยเล่นแล้ว":"หยุดการควบคุมแล้ว",Toast.LENGTH_SHORT).show();
+    }
+
     private void requestScreenShare() {
         String deviceId=getSharedPreferences("remote",MODE_PRIVATE).getString("deviceId",null);
         String token=getSharedPreferences("remote",MODE_PRIVATE).getString("deviceToken",null);
