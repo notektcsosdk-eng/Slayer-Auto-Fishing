@@ -3,6 +3,8 @@ package com.athit.remotecontroller;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -25,6 +27,8 @@ public final class MainActivity extends Activity {
     private TextView serviceStatus, testStatus, pairingStatus;
     private Button testButton;
     private EditText pairingCode;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private boolean testFinished = false;
 
     @Override protected void onCreate(Bundle state) { super.onCreate(state); buildScreen(); }
     @Override protected void onResume() { super.onResume(); refreshServiceStatus(); }
@@ -118,15 +122,24 @@ public final class MainActivity extends Activity {
         DisplayMetrics metrics = new DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
         float x = metrics.widthPixels / 2f, y = metrics.heightPixels / 2f;
-        testButton.setEnabled(false); testStatus.setText("กำลังทดสอบแตะหนึ่งครั้ง...");
+        testFinished = false;
+        testButton.setEnabled(false); testStatus.setText("กำลังส่งคำสั่งแตะ...");
         boolean accepted = RemoteAccessibilityService.tap(x, y, new android.accessibilityservice.AccessibilityService.GestureResultCallback() {
             @Override public void onCompleted(android.accessibilityservice.GestureDescription gesture) {
-                runOnUiThread(() -> { testStatus.setText("สถานะการทดสอบ: Android รับคำสั่งแตะแล้ว"); testButton.setEnabled(true); });
+                runOnUiThread(() -> { if (testFinished) return; testFinished = true; testStatus.setText("สถานะการทดสอบ: Android ทำท่าทางแตะเสร็จแล้ว"); testButton.setEnabled(true); });
             }
             @Override public void onCancelled(android.accessibilityservice.GestureDescription gesture) {
-                runOnUiThread(() -> { testStatus.setText("สถานะการทดสอบ: Android ยกเลิกคำสั่ง"); testButton.setEnabled(true); });
+                runOnUiThread(() -> { if (testFinished) return; testFinished = true; testStatus.setText("สถานะการทดสอบ: Android ยกเลิกท่าทางแตะ"); testButton.setEnabled(true); });
             }
         });
-        if (!accepted) { testStatus.setText("สถานะการทดสอบ: ส่งคำสั่งไม่สำเร็จ"); testButton.setEnabled(true); }
+        if (!accepted) { testFinished = true; testStatus.setText("สถานะการทดสอบ: Accessibility ไม่รับคำสั่งแตะ"); testButton.setEnabled(true); return; }
+        testStatus.setText("ส่งคำสั่งแล้ว กำลังรอผลจาก Android...");
+        mainHandler.postDelayed(() -> {
+            if (!testFinished) {
+                testFinished = true;
+                testStatus.setText("ไม่พบผลตอบกลับจาก Android ภายใน 5 วินาที กรุณาตรวจสอบบริการ Accessibility");
+                testButton.setEnabled(true);
+            }
+        }, 5000);
     }
 }
