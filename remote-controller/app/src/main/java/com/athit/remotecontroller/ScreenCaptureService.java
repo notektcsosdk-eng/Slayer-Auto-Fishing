@@ -47,6 +47,7 @@ public final class ScreenCaptureService extends Service {
     private String deviceId, token;
 
     public static boolean isActive(){return active;}
+    public static boolean hasLatestFrame(){ Bitmap b=latestFrame; return b!=null&&!b.isRecycled();}
     /** Returns a caller-owned copy of the latest locally captured frame. */
     public static Bitmap getLatestFrame(){ Bitmap b=latestFrame; return b==null?null:b.copy(Bitmap.Config.ARGB_8888,false); }
 
