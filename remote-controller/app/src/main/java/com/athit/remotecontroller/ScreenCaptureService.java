@@ -134,6 +134,7 @@ public final class ScreenCaptureService extends Service {
     }
     private void stopCapture(){
         active=false;
+        getSharedPreferences("remote",MODE_PRIVATE).edit().putBoolean("controlEnabled",false).apply();
         if(display!=null){display.release();display=null;}
         if(reader!=null){reader.close();reader=null;}
         if(projection!=null){MediaProjection oldProjection=projection;projection=null;oldProjection.stop();}
