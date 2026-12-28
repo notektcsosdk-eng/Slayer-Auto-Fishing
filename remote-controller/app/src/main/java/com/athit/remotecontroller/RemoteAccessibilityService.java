@@ -52,7 +52,11 @@ public final class RemoteAccessibilityService extends AccessibilityService {
 
     private boolean gesture(float x, float y, float x2, float y2, long duration, GestureResultCallback callback) {
         if (x < 0 || y < 0 || x2 < 0 || y2 < 0) return false;
-        Path path = new Path(); path.moveTo(x, y); if (x == x2 && y == y2) { path.lineTo(x + 1f, y + 1f); } else { path.lineTo(x2, y2); }
+        Path path = new Path();
+        path.moveTo(x, y);
+        // A tap is a stationary stroke. Adding a 1px diagonal segment can be
+        // interpreted as a drag by some Android versions and touch targets.
+        if (x != x2 || y != y2) path.lineTo(x2, y2);
         GestureDescription gesture = new GestureDescription.Builder()
             .addStroke(new GestureDescription.StrokeDescription(path, 0, Math.max(60, Math.min(duration, 5000)))).build();
         return dispatchGesture(gesture, callback, handler);
