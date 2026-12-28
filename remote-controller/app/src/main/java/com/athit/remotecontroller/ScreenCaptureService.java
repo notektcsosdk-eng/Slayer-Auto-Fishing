@@ -39,7 +39,7 @@ public final class ScreenCaptureService extends Service {
     private VirtualDisplay display;
     private ImageReader reader;
     private final ExecutorService uploader=Executors.newSingleThreadExecutor();
-    private long lastUpload=0;
+    private long lastUpload=0;\n    private int screenWidth=0, screenHeight=0;
     private String deviceId, token;
 
     public static boolean isActive(){return active;}
@@ -68,7 +68,7 @@ public final class ScreenCaptureService extends Service {
             WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);
             if(Build.VERSION.SDK_INT>=30){android.view.Display d=wm.getDefaultDisplay();d.getRealMetrics(metrics);}
             else wm.getDefaultDisplay().getRealMetrics(metrics);
-            int width=metrics.widthPixels,height=metrics.heightPixels,density=metrics.densityDpi;
+            int width=metrics.widthPixels,height=metrics.heightPixels,density=metrics.densityDpi;\n            screenWidth=width; screenHeight=height;
             reader=ImageReader.newInstance(width,height,PixelFormat.RGBA_8888,3);
             reader.setOnImageAvailableListener(this::onImage,null);
             display=projection.createVirtualDisplay("MiraScreenShare",width,height,density,
@@ -102,7 +102,7 @@ public final class ScreenCaptureService extends Service {
     private void sendState(boolean sharing,String screenshot){
         HttpURLConnection c=null;
         try{
-            boolean controlEnabled=getSharedPreferences("remote",MODE_PRIVATE).getBoolean("controlEnabled",false);\n            JSONObject state=new JSONObject().put("controlEnabled",controlEnabled).put("screenSharing",sharing);
+            boolean controlEnabled=getSharedPreferences("remote",MODE_PRIVATE).getBoolean("controlEnabled",false);\n            JSONObject state=new JSONObject().put("controlEnabled",controlEnabled).put("screenSharing",sharing).put("screenWidth",screenWidth).put("screenHeight",screenHeight);
             if(screenshot!=null)state.put("screenshot",screenshot);
             JSONObject body=new JSONObject().put("deviceId",deviceId).put("state",state);
             c=(HttpURLConnection)new URL(API+"/api/device/state").openConnection();
