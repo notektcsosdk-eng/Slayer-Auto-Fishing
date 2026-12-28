@@ -22,8 +22,6 @@ import android.os.HandlerThread;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import org.json.JSONObject;
-import android.util.Base64;
-import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -37,6 +35,7 @@ public final class ScreenCaptureService extends Service {
     private static final String API="https://remote-controller-relay-api-production.up.railway.app";
     private static final String CHANNEL="mira_screen_share";
     private static volatile boolean active=false;
+    private static volatile Bitmap latestFrame;
     private MediaProjection projection;
     private VirtualDisplay display;
     private ImageReader reader;
@@ -48,6 +47,8 @@ public final class ScreenCaptureService extends Service {
     private String deviceId, token;
 
     public static boolean isActive(){return active;}
+    /** Returns a caller-owned copy of the latest locally captured frame. */
+    public static Bitmap getLatestFrame(){ Bitmap b=latestFrame; return b==null?null:b.copy(Bitmap.Config.ARGB_8888,false); }
 
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent==null)return START_NOT_STICKY;
@@ -92,7 +93,7 @@ public final class ScreenCaptureService extends Service {
         Image image=null;
         try{
             image=source.acquireLatestImage();
-            if(image==null||System.currentTimeMillis()-lastUpload<1800)return;
+            if(image==null||System.currentTimeMillis()-lastUpload<900)return;
             lastUpload=System.currentTimeMillis();
             Image.Plane plane=image.getPlanes()[0];
             int pixelStride=plane.getPixelStride(),rowStride=plane.getRowStride();
@@ -100,11 +101,11 @@ public final class ScreenCaptureService extends Service {
             Bitmap full=Bitmap.createBitmap(paddedWidth,image.getHeight(),Bitmap.Config.ARGB_8888);
             ByteBuffer buffer=plane.getBuffer(); full.copyPixelsFromBuffer(buffer);
             Bitmap cropped=Bitmap.createBitmap(full,0,0,image.getWidth(),image.getHeight());
-            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            cropped.compress(Bitmap.CompressFormat.JPEG,55,bytes);
-            String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
-            full.recycle(); if(cropped!=full)cropped.recycle();
-            uploader.execute(()->sendState(true,encoded));
+            full.recycle();
+            Bitmap old=latestFrame;
+            latestFrame=cropped;
+            if(old!=null&&!old.isRecycled())old.recycle();
+            // Screen frames stay in app memory for future on-device vision. They are never uploaded.
         }catch(Exception ignored){}finally{if(image!=null)image.close();}
     }
 
@@ -113,7 +114,6 @@ public final class ScreenCaptureService extends Service {
         try{
             boolean controlEnabled=getSharedPreferences("remote",MODE_PRIVATE).getBoolean("controlEnabled",false);
             JSONObject state=new JSONObject().put("controlEnabled",controlEnabled).put("screenSharing",sharing).put("screenWidth",screenWidth).put("screenHeight",screenHeight);
-            if(screenshot!=null)state.put("screenshot",screenshot);
             JSONObject body=new JSONObject().put("deviceId",deviceId).put("state",state);
             c=(HttpURLConnection)new URL(API+"/api/device/state").openConnection();
             c.setRequestMethod("POST");c.setConnectTimeout(7000);c.setReadTimeout(7000);
@@ -141,6 +141,7 @@ public final class ScreenCaptureService extends Service {
     }
     private void stopCapture(){
         active=false;
+        Bitmap frame=latestFrame; latestFrame=null; if(frame!=null&&!frame.isRecycled())frame.recycle();
         getSharedPreferences("remote",MODE_PRIVATE).edit().putBoolean("controlEnabled",false).apply();
         if(display!=null){display.release();display=null;}
         if(reader!=null){reader.close();reader=null;}
