@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
+import android.media.projection.MediaProjectionManager;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -26,6 +28,8 @@ public final class MainActivity extends Activity {
     private TextView serviceStatus, pairingStatus;
     private EditText pairingCode;
     private boolean ttsReady;
+    private static final int SCREEN_CAPTURE_REQUEST=7201;
+    private TextView screenStatus;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -80,6 +84,11 @@ public final class MainActivity extends Activity {
         Button accessibility=action("ตั้งค่าการควบคุมหน้าจอ");
         accessibility.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))); body.addView(accessibility);
         serviceStatus=label("",13,muted,false); body.addView(serviceStatus);
+        Button share=action("อนุญาตให้มีร่ามองเห็นหน้าจอ");
+        share.setOnClickListener(v->requestScreenShare()); body.addView(share);
+        Button stopShare=action("หยุดแชร์หน้าจอ");
+        stopShare.setOnClickListener(v->stopScreenShare()); body.addView(stopShare);
+        screenStatus=label("",13,muted,false); body.addView(screenStatus);
 
         TextView pinLabel=label("รหัสจับคู่ Relay",14,ink,true);
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2); pp.topMargin=14; body.addView(pinLabel,pp);
@@ -95,6 +104,32 @@ public final class MainActivity extends Activity {
 
     private void refreshServiceStatus() {
         if(serviceStatus!=null) serviceStatus.setText(RemoteAccessibilityService.isAvailable()?"● Accessibility เปิดใช้งานแล้ว":"○ ยังไม่ได้เปิด Accessibility");
+        if(screenStatus!=null) screenStatus.setText(ScreenCaptureService.isActive()?"● กำลังแชร์หน้าจอ":"○ ยังไม่ได้แชร์หน้าจอ");
+    }
+    private void requestScreenShare() {
+        String deviceId=getSharedPreferences("remote",MODE_PRIVATE).getString("deviceId",null);
+        String token=getSharedPreferences("remote",MODE_PRIVATE).getString("deviceToken",null);
+        if(deviceId==null||token==null){Toast.makeText(this,"กรุณาจับคู่มือถือก่อน",Toast.LENGTH_LONG).show();return;}
+        MediaProjectionManager manager=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        startActivityForResult(manager.createScreenCaptureIntent(),SCREEN_CAPTURE_REQUEST);
+    }
+    private void stopScreenShare() {
+        Intent stop=new Intent(this,ScreenCaptureService.class); stop.setAction(ScreenCaptureService.ACTION_STOP);
+        startService(stop); refreshServiceStatus();
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==SCREEN_CAPTURE_REQUEST) {
+            if(resultCode!=RESULT_OK||data==null){Toast.makeText(this,"คุณยังไม่ได้อนุญาตแชร์หน้าจอ",Toast.LENGTH_SHORT).show();return;}
+            Intent start=new Intent(this,ScreenCaptureService.class);
+            start.setAction(ScreenCaptureService.ACTION_START);
+            start.putExtra("resultCode",resultCode);
+            start.putExtra("permissionData",data);
+            start.putExtra("deviceId",getSharedPreferences("remote",MODE_PRIVATE).getString("deviceId",null));
+            start.putExtra("deviceToken",getSharedPreferences("remote",MODE_PRIVATE).getString("deviceToken",null));
+            if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(start); else startService(start);
+            screenStatus.setText("กำลังเริ่มแชร์หน้าจอ...");
+        }
     }
     private void pairDevice() {
         String code=pairingCode.getText().toString().trim();
