@@ -102,7 +102,7 @@ public final class ScreenCaptureService extends Service {
     private void sendState(boolean sharing,String screenshot){
         HttpURLConnection c=null;
         try{
-            JSONObject state=new JSONObject().put("controlEnabled",false).put("screenSharing",sharing);
+            boolean controlEnabled=getSharedPreferences("remote",MODE_PRIVATE).getBoolean("controlEnabled",false);\n            JSONObject state=new JSONObject().put("controlEnabled",controlEnabled).put("screenSharing",sharing);
             if(screenshot!=null)state.put("screenshot",screenshot);
             JSONObject body=new JSONObject().put("deviceId",deviceId).put("state",state);
             c=(HttpURLConnection)new URL(API+"/api/device/state").openConnection();
