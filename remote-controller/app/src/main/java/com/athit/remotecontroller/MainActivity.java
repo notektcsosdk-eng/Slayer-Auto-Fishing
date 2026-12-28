@@ -30,6 +30,10 @@ public final class MainActivity extends Activity {
     private boolean ttsReady;
     private static final int SCREEN_CAPTURE_REQUEST=7201;
     private TextView screenStatus, controlStatus;
+    private final LocalMiraBrain miraBrain = new LocalMiraBrain();
+    private LinearLayout chatMessages;
+    private EditText chatInput;
+    private ScrollView chatScroll;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -81,6 +85,23 @@ public final class MainActivity extends Activity {
         hideMira.setOnClickListener(v->stopService(new Intent(this,MiraOverlayService.class)));
         body.addView(hideMira);
 
+        TextView chatTitle=label("คุยกับมีร่า • ออฟไลน์ทดลอง",18,ink,true);
+        LinearLayout.LayoutParams chatTitleLp=new LinearLayout.LayoutParams(-1,-2); chatTitleLp.topMargin=22; body.addView(chatTitle,chatTitleLp);
+        TextView chatDisclaimer=label("รุ่นนี้ใช้ชุดตอบสนองพื้นฐานในเครื่อง ยังไม่ใช่โมเดลภาษา AI เต็มรูปแบบ",12,muted,false); body.addView(chatDisclaimer);
+        chatScroll=new ScrollView(this); chatScroll.setFillViewport(false);
+        chatMessages=new LinearLayout(this); chatMessages.setOrientation(1); chatMessages.setPadding(12,10,12,10);
+        chatMessages.setBackground(panel(panelColor,18));
+        chatScroll.addView(chatMessages);
+        LinearLayout.LayoutParams chatBoxLp=new LinearLayout.LayoutParams(-1,220); chatBoxLp.topMargin=8; body.addView(chatScroll,chatBoxLp);
+        addChatLine("มีร่า","สวัสดีค่ะ ฉันพร้อมคุยแบบออฟไลน์รุ่นทดลองแล้ว");
+        LinearLayout chatEntry=new LinearLayout(this); chatEntry.setGravity(Gravity.CENTER_VERTICAL);
+        chatInput=new EditText(this); chatInput.setSingleLine(true); chatInput.setHint("พิมพ์คุยกับมีร่า...");
+        chatInput.setTextColor(ink); chatInput.setHintTextColor(muted); chatInput.setPadding(12,6,12,6);
+        chatInput.setBackground(panel(Color.rgb(43,51,77),14));
+        chatEntry.addView(chatInput,new LinearLayout.LayoutParams(0,-2,1));
+        Button sendChat=action("ส่ง"); sendChat.setOnClickListener(v->sendLocalChat());
+        chatEntry.addView(sendChat); LinearLayout.LayoutParams chatEntryLp=new LinearLayout.LayoutParams(-1,-2); chatEntryLp.topMargin=6; body.addView(chatEntry,chatEntryLp);
+
         TextView ai=label("● ระบบ AI ยังไม่ได้เชื่อมต่อ",14,Color.rgb(255,204,120),true);
         LinearLayout.LayoutParams aip=new LinearLayout.LayoutParams(-1,-2); aip.topMargin=16; body.addView(ai,aip);
         TextView note=label("ตัวละครและเสียงทักทายเป็นส่วนแรกของแอป ส่วนสมอง AI การมองเห็นหน้าจอ และระบบช่วยเล่นเกมกำลังพัฒนาต่อ โดยจะไม่แสดงว่าทำงานสำเร็จจนกว่าจะทดสอบได้จริง",13,muted,false);
@@ -112,6 +133,23 @@ public final class MainActivity extends Activity {
         TextView footer=label("การควบคุมเกมและแชร์ภาพหน้าจอจะเปิดได้เมื่อผู้ใช้อนุญาต session บนมือถือเท่านั้น",12,muted,false);
         LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2); fp.topMargin=18; body.addView(footer,fp);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,-1)); setContentView(root);
+    }
+
+    private void addChatLine(String who,String message) {
+        TextView line=label(who+": "+message,14,Color.rgb(239,242,255),false);
+        line.setPadding(4,6,4,6); chatMessages.addView(line);
+        if(chatScroll!=null) chatScroll.post(()->chatScroll.fullScroll(ScrollView.FOCUS_DOWN));
+    }
+
+    private void sendLocalChat() {
+        if(chatInput==null)return;
+        String question=chatInput.getText().toString().trim();
+        if(question.isEmpty())return;
+        chatInput.setText("");
+        addChatLine("คุณ",question);
+        String answer=miraBrain.reply(question);
+        addChatLine("มีร่า",answer);
+        if(ttsReady) tts.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"mira-reply");
     }
 
     private void enableMiraOverlay() {
