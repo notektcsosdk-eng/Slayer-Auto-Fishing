@@ -62,6 +62,7 @@ public final class RemoteAccessibilityService extends AccessibilityService {
         String deviceId = getSharedPreferences("remote", MODE_PRIVATE).getString("deviceId", null);
         String token = getSharedPreferences("remote", MODE_PRIVATE).getString("deviceToken", null);
         if (deviceId == null || token == null) return;
+        sendHeartbeat(deviceId, token);
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(API + "/api/device/next?deviceId=" + deviceId).openConnection();
@@ -72,6 +73,24 @@ public final class RemoteAccessibilityService extends AccessibilityService {
             JSONArray commands = response.optJSONArray("commands");
             if (commands == null) return;
             for (int i = 0; i < commands.length(); i++) executeCommand(commands.getJSONObject(i), deviceId, token);
+        } catch (Exception ignored) {
+        } finally { if (c != null) c.disconnect(); }
+    }
+
+    private void sendHeartbeat(String deviceId, String token) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(API + "/api/device/state").openConnection();
+            c.setRequestMethod("POST"); c.setConnectTimeout(4000); c.setReadTimeout(4000);
+            c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("Authorization", "Bearer " + token);
+            JSONObject state = new JSONObject()
+                .put("accessibilityEnabled", isAvailable())
+                .put("lastPollAt", System.currentTimeMillis());
+            byte[] body = new JSONObject().put("deviceId", deviceId).put("state", state)
+                .toString().getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = c.getOutputStream()) { os.write(body); }
+            c.getResponseCode();
         } catch (Exception ignored) {
         } finally { if (c != null) c.disconnect(); }
     }
