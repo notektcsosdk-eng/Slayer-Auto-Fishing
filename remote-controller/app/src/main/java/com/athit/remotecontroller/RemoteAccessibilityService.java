@@ -85,12 +85,12 @@ public final class RemoteAccessibilityService extends AccessibilityService {
             c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Authorization", "Bearer " + token);
             JSONObject state = new JSONObject()
-                .put("deviceId", deviceId)
                 .put("accessibilityEnabled", isAvailable())
                 .put("controlEnabled", false)
                 .put("screenSharing", ScreenCaptureService.isActive())
                 .put("lastPollAt", System.currentTimeMillis());
-            byte[] body = state.toString().getBytes(StandardCharsets.UTF_8);
+            byte[] body = new JSONObject().put("deviceId", deviceId).put("state", state)
+                .toString().getBytes(StandardCharsets.UTF_8);
             try (OutputStream os = c.getOutputStream()) { os.write(body); }
             c.getResponseCode();
         } catch (Exception ignored) {
