@@ -1002,7 +1002,9 @@ private fun findMarkerGroup(
         }
     }
 
-    val radius = 6
+    // Marker ที่เห็นในภาพจริงมีจุดสีไม่มากและอาจแตกเป็นหลายกลุ่ม
+    // ใช้หน้าต่างเล็กลงและเกณฑ์ความหนาแน่นต่ำลง เพื่อไม่ทิ้ง marker ที่มีเพียง ~10-15 จุด
+    val radius = 5
     val area = (radius * 2 + 1) * (radius * 2 + 1)
     var patchScore = Float.NEGATIVE_INFINITY
     var patchCount = 0
@@ -1021,9 +1023,9 @@ private fun findMarkerGroup(
                 integral[top * stride + right] -
                 integral[bottom * stride + left] +
                 integral[top * stride + left]
-            if (count >= 10) {
+            if (count >= 5) {
                 val density = count.toFloat() / area
-                if (density >= 0.08f) {
+                if (density >= 0.035f) {
                     val px = cx * step.toFloat()
                     val py = cy * step.toFloat()
                     val dx = px - previousX
@@ -1069,7 +1071,7 @@ private fun findMarkerGroup(
         cy += 2
     }
 
-    if (patchCount >= 10) {
+    if (patchCount >= 5) {
         return CircleResult(true, patchX, patchY, patchRadius, patchCount)
     }
     return CircleResult(
