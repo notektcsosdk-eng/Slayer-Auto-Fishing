@@ -28,7 +28,9 @@ class FishingAiDecisionEngineTest {
         ai.onHoldResult(true)
 
         ai.update(true, 95, 35f, 1_200L)
-        val release = ai.update(true, 95, 25f, 1_300L)
+        ai.update(true, 95, 25f, 1_300L)
+        ai.update(true, 95, 15f, 1_400L)
+        val release = ai.update(true, 95, 5f, 1_500L)
         assertEquals(FishingAiDecisionEngine.Action.RELEASE, release.action)
         assertTrue(release.predictedGap <= 8f)
         assertFalse(ai.isPressing)
