@@ -79,6 +79,12 @@ class MainActivity : Activity() {
                 val autoTouchX = prefs.getFloat("auto_touch_x", 0f)
                 val autoTouchY = prefs.getFloat("auto_touch_y", 0f)
                 val autoTouchValid = prefs.getBoolean("auto_touch_point_valid", false)
+                val roundEvent = prefs.getString("round_event", "WAITING") ?: "WAITING"
+                val roundEventText = when (roundEvent) {
+                    "TRACKING" -> "กำลังติดตามรอบตกปลา"
+                    "TRANSITION_CANDIDATE" -> "พบสัญญาณเปลี่ยนรอบ (ยังไม่ยืนยันว่าตกได้)"
+                    else -> "รอพบเป้าหมายให้คงที่"
+                }
 
                 detectionStatus.text = when (selectedPanel) {
                     "ring" ->
@@ -120,6 +126,7 @@ class MainActivity : Activity() {
                         "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}  |  จุดในเขต: $yellowCount | ทั้งจอ: $yellowScreenCount\\n" +
                         "ตำแหน่ง: X ${yellowX.toInt()}  Y ${yellowY.toInt()}  |  รัศมี: ${yellowRadius.toInt()} px\\n\\n" +
                         "การเคลื่อนไหวใกล้วงเหลือง: ${if (motionFound) "พบ" else "ยังไม่พบ"}\\n" +
+                        "สถานะรอบ: $roundEventText\\n" +
                         "ตำแหน่งแตะควบคุม: ${if (autoTouchValid) "X ${autoTouchX.toInt()} Y ${autoTouchY.toInt()} (กลางวงขอบเขต)" else "ยังไม่มีวงขอบเขต"}\\n" +
                         "สถานะระบบกดอัตโนมัติ: ปิดอยู่\\n\\n" +
                         "เลือกหัวข้อด้านบนเพื่อดูข้อมูลละเอียด"
