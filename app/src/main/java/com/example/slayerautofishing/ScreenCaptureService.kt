@@ -520,13 +520,22 @@ class ScreenCaptureService : Service() {
             .apply()
 
         val autoEnabled = prefs.getBoolean("auto_fishing_enabled", false)
-        updateAutomaticPress(
-            edgeResult,
-            yellowCircle,
-            pressX,
-            pressY,
-            autoEnabled
-        )
+        if (roundEvent == RoundTransitionDetector.Event.TRANSITION_CANDIDATE) {
+            // A possible round transition is not a catch result. Release the
+            // gesture conservatively and wait for stable markers to reappear.
+            releaseAutomaticPress()
+            prefs.edit()
+                .putString("ai_last_decision", "ROUND_TRANSITION_RELEASE")
+                .apply()
+        } else {
+            updateAutomaticPress(
+                edgeResult,
+                yellowCircle,
+                pressX,
+                pressY,
+                autoEnabled
+            )
+        }
 
         Log.i(
             "FishingDetector",
