@@ -616,7 +616,7 @@ class ScreenCaptureService : Service() {
     private fun releaseAutomaticPress() {
         handler.removeCallbacks(autoSafetyRelease)
         val shouldRelease = aiDecisionEngine.forceRelease() ==
-            AutoPressController.Action.RELEASE
+            FishingAiDecisionEngine.Action.RELEASE
         if (shouldRelease) {
             FishingAccessibilityService.instance?.releaseScreen()
         } else {
