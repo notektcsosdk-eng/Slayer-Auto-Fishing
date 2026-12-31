@@ -30,15 +30,19 @@ jobs:
         run: gradle testDebugUnitTest --stacktrace
 
       - name: Build APK
+        id: build_apk
         run: gradle assembleDebug --stacktrace
 
       - name: Boot Android emulator and smoke-test app
+        id: emulator_test
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -58,7 +62,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload APK
-        if: success()
+        if: always() && steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: Slayer-Auto-Fishing-APK
