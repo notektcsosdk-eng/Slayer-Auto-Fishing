@@ -27,6 +27,14 @@ internal class FishingAiDecisionEngine(
         val reason: String
     )
 
+    private var activeHoldGap = holdGap
+    private var activeReleaseGap = releaseGap
+
+    fun updateThresholds(hold: Float, release: Float) {
+        activeHoldGap = hold.coerceIn(10f, 80f)
+        activeReleaseGap = release.coerceIn(2f, activeHoldGap - 2f)
+    }
+
     private var previousGap: Float? = null
     private var previousTimeMs: Long = 0L
     private var smoothedVelocity = 0f
@@ -65,7 +73,7 @@ internal class FishingAiDecisionEngine(
         } else null
 
         val action = when {
-            predictedGap > holdGap -> {
+            predictedGap > activeHoldGap -> {
                 holdFrames++
                 releaseFrames = 0
                 if (!isPressing && holdFrames >= requiredFrames) {
@@ -73,7 +81,7 @@ internal class FishingAiDecisionEngine(
                     Action.HOLD
                 } else Action.NONE
             }
-            predictedGap <= releaseGap -> {
+            predictedGap <= activeReleaseGap -> {
                 releaseFrames++
                 holdFrames = 0
                 if (isPressing && releaseFrames >= requiredFrames) {
