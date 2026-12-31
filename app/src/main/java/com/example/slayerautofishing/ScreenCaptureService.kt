@@ -585,12 +585,21 @@ class ScreenCaptureService : Service() {
         handler.removeCallbacks(autoSafetyRelease)
         handler.postDelayed(autoSafetyRelease, 700L)
 
+        val learner = AdaptiveFishingLearner.snapshot(this)
+        aiDecisionEngine.updateThresholds(learner.holdGap, learner.releaseGap)
         val decision = aiDecisionEngine.update(
             edge.valid,
             edge.confidence,
             edge.gap,
             SystemClock.elapsedRealtime()
         )
+        getSharedPreferences("fishing_detection", MODE_PRIVATE).edit()
+            .putFloat("ai_current_gap", edge.gap)
+            .putInt("ai_current_confidence", edge.confidence)
+            .putFloat("ai_predicted_gap", decision.predictedGap)
+            .putFloat("ai_velocity", decision.gapVelocityPerSecond)
+            .putString("ai_last_decision", decision.action.name)
+            .apply()
         accessibility.showAutoWaitingStatus(
             "AI: ${decision.reason} | คาดการณ์ช่องว่าง ${decision.predictedGap.toInt()} px"
         )
