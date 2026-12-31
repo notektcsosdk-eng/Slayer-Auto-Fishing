@@ -38,7 +38,7 @@ class ScreenCaptureService : Service() {
     private var lastNotificationTime = 0L
 
     // ระบบกดอัตโนมัติยังปิดไว้
-    private val autoPressController = AutoPressController()
+    private val aiDecisionEngine = FishingAiDecisionEngine()
 
     private val autoSafetyRelease = Runnable {
         releaseAutomaticPress()
@@ -571,10 +571,10 @@ class ScreenCaptureService : Service() {
     ) {
         val accessibility = FishingAccessibilityService.instance
         if (accessibility != null &&
-            autoPressController.isPressing &&
+            aiDecisionEngine.isPressing &&
             !accessibility.isGestureActive
         ) {
-            autoPressController.onGestureLost()
+            aiDecisionEngine.onGestureLost()
         }
 
         if (!enabled || accessibility == null) {
@@ -585,39 +585,37 @@ class ScreenCaptureService : Service() {
         handler.removeCallbacks(autoSafetyRelease)
         handler.postDelayed(autoSafetyRelease, 700L)
 
-        val waitingMessage = when {
-            !edge.valid -> "ตรวจจับขอบวงเหลืองไม่ได้"
-            edge.confidence < AutoPressController.MIN_CONFIDENCE ->
-                "ความชัดเจนไม่พอ (${edge.confidence}/100)"
-            edge.gap > AutoPressController.HOLD_GAP ->
-                "พบเป้าหมาย • กำลังสั่งกด"
-            edge.gap <= AutoPressController.RELEASE_GAP ->
-                "ขอบวงถึงเป้าหมาย • รอปล่อย"
-            else -> "กำลังติดตามระยะวงแหวน"
-        }
-        accessibility.showAutoWaitingStatus(waitingMessage)
+        val decision = aiDecisionEngine.update(
+            edge.valid,
+            edge.confidence,
+            edge.gap,
+            SystemClock.elapsedRealtime()
+        )
+        accessibility.showAutoWaitingStatus(
+            "AI: ${decision.reason} | คาดการณ์ช่องว่าง ${decision.predictedGap.toInt()} px"
+        )
 
-        when (autoPressController.update(edge.valid, edge.confidence, edge.gap)) {
-            AutoPressController.Action.HOLD -> {
+        when (decision.action) {
+            FishingAiDecisionEngine.Action.HOLD -> {
                 val accepted = accessibility.holdScreen(touchX, touchY)
-                autoPressController.onHoldResult(accepted)
+                aiDecisionEngine.onHoldResult(accepted)
                 if (accepted) {
-                    Log.i("AutoFishing", "เริ่มกดค้าง gap=${edge.gap}")
+                    Log.i("AutoFishing", "AI เริ่มกดค้าง gap=${edge.gap} predicted=${decision.predictedGap}")
                 } else {
-                    Log.w("AutoFishing", "เริ่มกดค้างไม่สำเร็จ")
+                    Log.w("AutoFishing", "AI เริ่มกดค้างไม่สำเร็จ")
                 }
             }
-            AutoPressController.Action.RELEASE -> {
+            FishingAiDecisionEngine.Action.RELEASE -> {
                 accessibility.releaseScreen()
-                Log.i("AutoFishing", "ปล่อยนิ้ว gap=${edge.gap}")
+                Log.i("AutoFishing", "AI ปล่อยนิ้ว gap=${edge.gap} predicted=${decision.predictedGap}")
             }
-            AutoPressController.Action.NONE -> Unit
+            FishingAiDecisionEngine.Action.NONE -> Unit
         }
     }
 
     private fun releaseAutomaticPress() {
         handler.removeCallbacks(autoSafetyRelease)
-        val shouldRelease = autoPressController.forceRelease() ==
+        val shouldRelease = aiDecisionEngine.forceRelease() ==
             AutoPressController.Action.RELEASE
         if (shouldRelease) {
             FishingAccessibilityService.instance?.releaseScreen()
