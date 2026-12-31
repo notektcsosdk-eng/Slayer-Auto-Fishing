@@ -39,6 +39,7 @@ class ScreenCaptureService : Service() {
 
     // ระบบกดอัตโนมัติยังปิดไว้
     private val aiDecisionEngine = FishingAiDecisionEngine()
+    private val roundTransitionDetector = RoundTransitionDetector()
 
     private val autoSafetyRelease = Runnable {
         releaseAutomaticPress()
@@ -449,6 +450,13 @@ class ScreenCaptureService : Service() {
         val blueMotion = calculateBlueMotion(blueCircle, now)
         val yellowMotion = calculateYellowMotion(yellowCircle, now)
 
+        val roundEvent = roundTransitionDetector.update(
+            enabled = ringReady,
+            blueFound = blueCircle.found,
+            yellowFound = yellowCircle.found,
+            nowMs = now
+        )
+
         prefs.edit()
             .putInt("blue_count", blueCount)
             .putInt("yellow_count", yellowCount)
@@ -494,6 +502,8 @@ class ScreenCaptureService : Service() {
             .putFloat("circle_center_offset", edgeResult.centerOffset)
             .putFloat("circle_radius_difference", edgeResult.radiusDifference)
             .putBoolean("circles_centered", edgeResult.centered)
+            .putString("round_event", roundEvent.name)
+            .putLong("round_event_time", if (roundEvent == RoundTransitionDetector.Event.TRANSITION_CANDIDATE) now else prefs.getLong("round_event_time", 0L))
 
             .putLong("last_analysis_time", now)
             .apply()
