@@ -503,7 +503,7 @@ class ScreenCaptureService : Service() {
             .putFloat("circle_radius_difference", edgeResult.radiusDifference)
             .putBoolean("circles_centered", edgeResult.centered)
             .putString("round_event", roundEvent.name)
-            .putLong("round_event_time", if (roundEvent == RoundTransitionDetector.Event.TRANSITION_CANDIDATE) now else prefs.getLong("round_event_time", 0L))
+            .putLong("round_event_time", if (roundEvent == RoundTransitionDetector.Event.TRANSITION_CANDIDATE) now else 0L)
 
             .putLong("last_analysis_time", now)
             .apply()
