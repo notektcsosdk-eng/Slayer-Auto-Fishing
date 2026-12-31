@@ -195,6 +195,56 @@ class MainActivity : Activity() {
             }
         }
 
+        val learningStatus = TextView(this).apply {
+            textSize = 14f
+            setPadding(8, 8, 8, 8)
+            text = "AI Learning: ยังไม่มีผลการตกปลา"
+        }
+
+        fun refreshLearningStatus() {
+            val learned = AdaptiveFishingLearner.snapshot(this)
+            val rate = if (learned.samples == 0) 0 else
+                (learned.successes * 100 / learned.samples)
+            learningStatus.text =
+                "AI Learning | สำเร็จ ${learned.successes} | พลาด ${learned.misses} | อัตราสำเร็จ ${rate}%\\n" +
+                "จังหวะกด ${"%.1f".format(learned.holdGap)} px | จังหวะปล่อย ${"%.1f".format(learned.releaseGap)} px"
+        }
+
+        val learningButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        val successButton = Button(this).apply {
+            text = "ตกได้ ✓"
+            setOnClickListener {
+                val learned = AdaptiveFishingLearner.recordOutcome(
+                    this@MainActivity,
+                    true,
+                    prefs.getFloat("ai_current_gap", 0f),
+                    prefs.getInt("ai_current_confidence", 0)
+                )
+                refreshLearningStatus()
+                autoStatus.text = "บันทึกผลสำเร็จแล้ว AI ปรับจังหวะใหม่"
+            }
+        }
+
+        val missButton = Button(this).apply {
+            text = "พลาด ✕"
+            setOnClickListener {
+                AdaptiveFishingLearner.recordOutcome(
+                    this@MainActivity,
+                    false,
+                    prefs.getFloat("ai_current_gap", 0f),
+                    prefs.getInt("ai_current_confidence", 0)
+                )
+                refreshLearningStatus()
+                autoStatus.text = "บันทึกผลพลาดแล้ว AI จะปล่อยเร็วขึ้น"
+            }
+        }
+
+        learningButtons.addView(successButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        learningButtons.addView(missButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
         // ปุ่มทดสอบระบบโดยไม่เข้าเกม
         val testReport = TextView(this).apply {
             textSize = 15f
@@ -266,6 +316,8 @@ class MainActivity : Activity() {
         layout.addView(autoStatus)
         layout.addView(autoButton)
         layout.addView(stopButton)
+        layout.addView(learningStatus)
+        layout.addView(learningButtons)
         layout.addView(selfTestButton)
         layout.addView(testReport)
         layout.addView(panelButtons)
@@ -282,6 +334,7 @@ class MainActivity : Activity() {
 
         updateStatus()
         updateAutoStatus()
+        refreshLearningStatus()
     }
 
     private fun isAccessibilityEnabled(): Boolean {
