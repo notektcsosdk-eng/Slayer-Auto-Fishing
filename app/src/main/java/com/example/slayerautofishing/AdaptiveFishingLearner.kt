@@ -65,7 +65,7 @@ object AdaptiveFishingLearner {
             nextRelease
         )
         val previous = p.getString("ai_learning_log", "").orEmpty()
-            .lineSequence().filter { it.isNotBlank() }.takeLast(99).toList()
+            .lineSequence().filter { it.isNotBlank() }.toList().takeLast(99)
         p.edit()
             .putFloat("ai_hold_gap", nextHold)
             .putFloat("ai_release_gap", nextRelease)
