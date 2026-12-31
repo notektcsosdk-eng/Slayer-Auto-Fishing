@@ -61,3 +61,42 @@ class RoundTransitionDetectorTest {
         )
     }
 }
+
+    @Test
+    fun oneMissingMarkerStartsTransitionTimer() {
+        val detector = RoundTransitionDetector(missingDurationMs = 300L)
+        repeat(3) { detector.update(true, true, true, it * 100L) }
+
+        assertEquals(
+            RoundTransitionDetector.Event.TRACKING,
+            detector.update(true, true, false, 400L)
+        )
+        assertEquals(
+            RoundTransitionDetector.Event.TRANSITION_CANDIDATE,
+            detector.update(true, true, false, 700L)
+        )
+    }
+
+    @Test
+    fun briefMarkerReappearanceRestartsMissingTimer() {
+        val detector = RoundTransitionDetector(missingDurationMs = 300L)
+        repeat(3) { detector.update(true, true, true, it * 100L) }
+
+        detector.update(true, false, false, 400L)
+        assertEquals(
+            RoundTransitionDetector.Event.TRACKING,
+            detector.update(true, false, false, 600L)
+        )
+        assertEquals(
+            RoundTransitionDetector.Event.TRACKING,
+            detector.update(true, true, true, 650L)
+        )
+        assertEquals(
+            RoundTransitionDetector.Event.TRACKING,
+            detector.update(true, false, false, 700L)
+        )
+        assertEquals(
+            RoundTransitionDetector.Event.TRANSITION_CANDIDATE,
+            detector.update(true, false, false, 1_000L)
+        )
+    }
