@@ -26,6 +26,13 @@ class FishingAccessibilityService : AccessibilityService() {
 
     private var detectionOverlay: DetectionOverlayController? = null
 
+    private fun holdSegmentDurationMs(): Long {
+        return getSharedPreferences("fishing_detection", MODE_PRIVATE)
+            .getInt("hold_segment_ms", 100)
+            .coerceIn(50, 500)
+            .toLong()
+    }
+
     val isGestureActive: Boolean
         get() = isHolding || gesturePending
 
@@ -62,7 +69,7 @@ class FishingAccessibilityService : AccessibilityService() {
         val stroke = GestureDescription.StrokeDescription(
             path,
             0,
-            100,
+            holdSegmentDurationMs(),
             true
         )
 
@@ -175,7 +182,7 @@ class FishingAccessibilityService : AccessibilityService() {
             stroke.continueStroke(
                 path,
                 0,
-                100,
+                holdSegmentDurationMs(),
                 false
             )
         } catch (e: Exception) {
