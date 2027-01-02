@@ -34,6 +34,7 @@ class DetectionOverlayController(
     private var ringParams: WindowManager.LayoutParams? = null
     private var panelParams: WindowManager.LayoutParams? = null
     private var pressStatusParams: WindowManager.LayoutParams? = null
+    private var roiController: RoiOverlayController? = null
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private var screenWidth = 0
@@ -123,11 +124,20 @@ class DetectionOverlayController(
         val minus = makeButton("−")
         val size = makeButton("ขนาด")
         val plus = makeButton("+")
+        val roi = makeButton("ตั้งกรอบ ROI")
 
         panel.addView(move)
         panel.addView(minus)
         panel.addView(size)
         panel.addView(plus)
+        panel.addView(roi)
+
+        roi.setOnClickListener {
+            if (roiController == null) {
+                roiController = RoiOverlayController(service)
+            }
+            roiController?.show()
+        }
 
         var startX = 0f
         var startY = 0f
@@ -320,6 +330,8 @@ class DetectionOverlayController(
         } catch (_: Exception) {
         }
 
+        roiController?.hide()
+        roiController = null
         ringView = null
         panelView = null
         pressStatusView = null
