@@ -36,6 +36,8 @@ class ScreenCaptureService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastAnalysisTime = 0L
     private var lastNotificationTime = 0L
+    private var acquiredFrameCount = 0L
+    private var nullFrameCount = 0L
 
     // ระบบกดอัตโนมัติยังปิดไว้
     private val autoPressController = AutoPressController()
@@ -177,51 +179,59 @@ class ScreenCaptureService : Service() {
 
             val width = metrics.widthPixels
             val height = metrics.heightPixels
-            val density = metrics.densityDpi
+            val density = metrics.densityDpi.takeIf { it > 0 }
+                ?: resources.displayMetrics.densityDpi
 
-            imageReader = ImageReader.newInstance(
-                width,
-                height,
-                PixelFormat.RGBA_8888,
-                2
-            )
+            if (width <= 0 || height <= 0 || density <= 0) {
+                throw IllegalStateException("Invalid display metrics: ${width}x${height}, densityDpi=$density")
+            }
 
-            projection?.registerCallback(
-                projectionCallback,
-                handler
-            )
+            val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+            imageReader = reader
+            projection?.registerCallback(projectionCallback, handler)
 
-            imageReader?.setOnImageAvailableListener(
-                { reader ->
-                    val image = reader.acquireLatestImage()
-
-                    if (image != null) {
-                        try {
-                            analyzeImage(image)
-                        } catch (e: Exception) {
-                            Log.e(
-                                "FishingDetector",
-                                "อ่านภาพไม่สำเร็จ",
-                                e
-                            )
-                            releaseAutomaticPress()
-                        } finally {
-                            image.close()
-                        }
+            reader.setOnImageAvailableListener({ source ->
+                var image: Image? = null
+                try {
+                    image = source.acquireLatestImage()
+                    if (image == null) {
+                        nullFrameCount++
+                        getSharedPreferences("fishing_detection", MODE_PRIVATE).edit()
+                            .putLong("frame_null_count", nullFrameCount)
+                            .putLong("frame_last_null_time", System.currentTimeMillis())
+                            .putString("capture_state", "รอเฟรมภาพ")
+                            .apply()
+                        return@setOnImageAvailableListener
                     }
-                },
-                handler
-            )
+                    acquiredFrameCount++
+                    getSharedPreferences("fishing_detection", MODE_PRIVATE).edit()
+                        .putLong("frame_count", acquiredFrameCount)
+                        .putLong("frame_null_count", nullFrameCount)
+                        .putLong("frame_last_timestamp", System.currentTimeMillis())
+                        .putInt("frame_last_width", image.width)
+                        .putInt("frame_last_height", image.height)
+                        .putString("capture_state", "รับเฟรมภาพแล้ว")
+                        .apply()
+                    analyzeImage(image)
+                } catch (e: Exception) {
+                    Log.e("FishingDetector", "อ่านภาพไม่สำเร็จ", e)
+                    getSharedPreferences("fishing_detection", MODE_PRIVATE).edit()
+                        .putString("capture_state", "อ่านเฟรมผิดพลาด: ${e.javaClass.simpleName}")
+                        .apply()
+                    releaseAutomaticPress()
+                } finally {
+                    try {
+                        image?.close()
+                    } catch (closeError: Exception) {
+                        Log.w("FishingDetector", "คืนบัฟเฟอร์ภาพไม่สำเร็จ", closeError)
+                    }
+                }
+            }, handler)
 
             virtualDisplay = projection?.createVirtualDisplay(
-                "SlayerAutoFishing",
-                width,
-                height,
-                density,
+                "SlayerAutoFishing", width, height, density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader?.surface,
-                null,
-                handler
+                reader.surface, null, handler
             )
 
             if (virtualDisplay == null) {
@@ -320,6 +330,10 @@ class ScreenCaptureService : Service() {
         var yellowCount = 0
         var blueScreenCount = 0
         var yellowScreenCount = 0
+        var roiSampleCount = 0
+        var roiNonBlackCount = 0
+        var roiBrightnessTotal = 0L
+        var roiBrightnessMax = 0
 
         for (gy in 0 until gridHeight) {
             val y = gy * step
@@ -343,6 +357,11 @@ class ScreenCaptureService : Service() {
                 val red = buffer.get(index).toInt() and 0xFF
                 val green = buffer.get(index + 1).toInt() and 0xFF
                 val blue = buffer.get(index + 2).toInt() and 0xFF
+                val brightness = (red + green + blue) / 3
+                roiSampleCount++
+                roiBrightnessTotal += brightness
+                if (brightness > roiBrightnessMax) roiBrightnessMax = brightness
+                if (red > 8 || green > 8 || blue > 8) roiNonBlackCount++
 
                 // นับสีจากทั้งหน้าจอเพื่อแยกว่าไม่พบสีจริง หรือสีอยู่นอกเขตวง
                 val isBlue = red > 100 && green > 180 && blue > 200 && green > red * 1.25 && blue > green * 0.96
@@ -494,6 +513,12 @@ class ScreenCaptureService : Service() {
             .putInt("blue_screen_count", blueScreenCount)
             .putInt("yellow_screen_count", yellowScreenCount)
             .putInt("motion_count", motionCount)
+            .putInt("roi_sample_count", roiSampleCount)
+            .putInt("roi_non_black_count", roiNonBlackCount)
+            .putInt("roi_brightness_max", roiBrightnessMax)
+            .putFloat("roi_brightness_average", if (roiSampleCount > 0) roiBrightnessTotal.toFloat() / roiSampleCount else 0f)
+            .putBoolean("roi_is_black", roiSampleCount == 0 || roiNonBlackCount == 0)
+            .putString("capture_state", "จับภาพทำงานปกติ")
             .putInt("motion_target_count", yellowMotionCount)
             .putBoolean("motion_found", motionCircle.found)
             .putFloat("motion_center_x", motionCircle.centerX)
