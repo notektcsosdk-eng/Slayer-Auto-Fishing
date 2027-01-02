@@ -124,7 +124,7 @@ class FishingAccessibilityService : AccessibilityService() {
         }
         val path = Path().apply { moveTo(touchX, touchY) }
         val continued = try {
-            previous.continueStroke(path, 0, 100, true)
+            previous.continueStroke(path, 0, holdSegmentDurationMs(), true)
         } catch (_: Exception) {
             resetState()
             return
