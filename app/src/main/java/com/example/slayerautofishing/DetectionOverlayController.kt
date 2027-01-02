@@ -126,15 +126,23 @@ class DetectionOverlayController(
         val plus = makeButton("+")
         val roi = makeButton("ตั้งกรอบ ROI")
 
+        val headerRow = LinearLayout(service).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val collapse = makeButton("ย่อ")
+        headerRow.addView(move)
+        headerRow.addView(collapse)
+
         val controlsRow = LinearLayout(service).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        controlsRow.addView(move)
         controlsRow.addView(minus)
         controlsRow.addView(size)
         controlsRow.addView(plus)
         controlsRow.addView(roi)
+        panel.addView(headerRow)
         panel.addView(controlsRow)
 
         val timingRow = LinearLayout(service).apply {
@@ -177,6 +185,14 @@ class DetectionOverlayController(
         panel.addView(timingRow)
         updateTimingLabel()
 
+        var expanded = true
+        collapse.setOnClickListener {
+            expanded = !expanded
+            controlsRow.visibility = if (expanded) View.VISIBLE else View.GONE
+            timingRow.visibility = if (expanded) View.VISIBLE else View.GONE
+            collapse.text = if (expanded) "ย่อ" else "ขยาย"
+        }
+
         roi.setOnClickListener {
             if (roiController == null) {
                 roiController = RoiOverlayController(service)
@@ -186,8 +202,8 @@ class DetectionOverlayController(
 
         var startX = 0f
         var startY = 0f
-        var startCenterX = 0f
-        var startCenterY = 0f
+        var panelStartX = 0
+        var panelStartY = 0
 
         move.setOnTouchListener { _, event ->
             val params = panelParams
@@ -196,8 +212,8 @@ class DetectionOverlayController(
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.rawX
                     startY = event.rawY
-                    startCenterX = centerX
-                    startCenterY = centerY
+                    panelStartX = params?.x ?: 0
+                    panelStartY = params?.y ?: 0
                     true
                 }
 
@@ -205,14 +221,11 @@ class DetectionOverlayController(
                     val dx = event.rawX - startX
                     val dy = event.rawY - startY
 
-                    centerX = (startCenterX + dx)
-                        .coerceIn(0f, screenWidth.toFloat())
-                    centerY = (startCenterY + dy)
-                        .coerceIn(0f, screenHeight.toFloat())
-
                     if (params != null) {
-                        params.x = (params.x + dx.toInt()).coerceAtLeast(0)
-                        params.y = (params.y + dy.toInt()).coerceAtLeast(0)
+                        params.x = (panelStartX + dx.toInt())
+                            .coerceIn(0, (screenWidth - dp(90f)).coerceAtLeast(0))
+                        params.y = (panelStartY + dy.toInt())
+                            .coerceIn(0, (screenHeight - dp(70f)).coerceAtLeast(0))
 
                         try {
                             windowManager.updateViewLayout(panel, params)
@@ -220,8 +233,6 @@ class DetectionOverlayController(
                         }
                     }
 
-                    updateRing()
-                    saveSettings()
                     true
                 }
 
@@ -256,7 +267,7 @@ class DetectionOverlayController(
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = dp(12f)
-            y = dp(70f)
+            y = (screenHeight - dp(190f)).coerceAtLeast(dp(70f))
         }
 
         panelView = panel
