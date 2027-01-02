@@ -111,7 +111,7 @@ class DetectionOverlayController(
 
     private fun createControlPanel() {
         val panel = LinearLayout(service).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(5f), dp(5f), dp(5f), dp(5f))
             background = GradientDrawable().apply {
@@ -126,11 +126,56 @@ class DetectionOverlayController(
         val plus = makeButton("+")
         val roi = makeButton("ตั้งกรอบ ROI")
 
-        panel.addView(move)
-        panel.addView(minus)
-        panel.addView(size)
-        panel.addView(plus)
-        panel.addView(roi)
+        val controlsRow = LinearLayout(service).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        controlsRow.addView(move)
+        controlsRow.addView(minus)
+        controlsRow.addView(size)
+        controlsRow.addView(plus)
+        controlsRow.addView(roi)
+        panel.addView(controlsRow)
+
+        val timingRow = LinearLayout(service).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val timingLabel = TextView(service).apply {
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(dp(5f), dp(7f), dp(5f), dp(7f))
+        }
+        fun updateTimingLabel() {
+            timingLabel.text = "กดค้าง ${prefs.getInt("hold_segment_ms", 100)} ms"
+        }
+        fun setTiming(value: Int) {
+            prefs.edit().putInt("hold_segment_ms", value.coerceIn(50, 500)).apply()
+            updateTimingLabel()
+        }
+        val slow = makeButton("ช้า")
+        val medium = makeButton("กลาง")
+        val fast = makeButton("เร็ว")
+        val timingMinus = makeButton("−25")
+        val timingPlus = makeButton("+25")
+        slow.setOnClickListener { setTiming(200) }
+        medium.setOnClickListener { setTiming(100) }
+        fast.setOnClickListener { setTiming(50) }
+        timingMinus.setOnClickListener {
+            setTiming(prefs.getInt("hold_segment_ms", 100) - 25)
+        }
+        timingPlus.setOnClickListener {
+            setTiming(prefs.getInt("hold_segment_ms", 100) + 25)
+        }
+        timingRow.addView(slow)
+        timingRow.addView(medium)
+        timingRow.addView(fast)
+        timingRow.addView(timingMinus)
+        timingRow.addView(timingPlus)
+        timingRow.addView(timingLabel)
+        panel.addView(timingRow)
+        updateTimingLabel()
 
         roi.setOnClickListener {
             if (roiController == null) {
