@@ -99,8 +99,16 @@ class ScreenCaptureService : Service() {
     private val projectionCallback =
         object : MediaProjection.Callback() {
             override fun onStop() {
+                // Android may stop projection outside the app. Release dependent
+                // resources without calling stop() on an already-stopped projection.
                 releaseAutomaticPress()
-                releaseCapture(true)
+                releaseCapture(false)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                } else {
+                    @Suppress("DEPRECATION")
+                    stopForeground(true)
+                }
                 stopSelf()
             }
         }
@@ -113,6 +121,13 @@ class ScreenCaptureService : Service() {
         startId: Int
     ): Int {
         try {
+            // A projection token is single-use on Android 14+. Ignore duplicate
+            // start commands rather than attempting to reuse an active session.
+            if (projection != null || virtualDisplay != null) {
+                Log.w("FishingDetector", "ละเว้นคำสั่งเริ่มจับภาพซ้ำ")
+                return START_NOT_STICKY
+            }
+
             val resultCode =
                 intent?.getIntExtra("resultCode", 0) ?: 0
 
@@ -147,6 +162,11 @@ class ScreenCaptureService : Service() {
             ) as MediaProjectionManager
 
             projection = manager.getMediaProjection(resultCode, data)
+            if (projection == null) {
+                Log.e("FishingDetector", "MediaProjection ไม่พร้อมใช้งาน")
+                stopSelf()
+                return START_NOT_STICKY
+            }
 
             val metrics = DisplayMetrics()
             val windowManager =
@@ -645,12 +665,18 @@ class ScreenCaptureService : Service() {
         imageReader = null
         val currentProjection = projection
         projection = null
-        if (stopProjection && currentProjection != null) {
+        if (currentProjection != null) {
             try {
                 currentProjection.unregisterCallback(projectionCallback)
-                currentProjection.stop()
             } catch (e: Exception) {
-                Log.e("FishingDetector", "หยุด MediaProjection ไม่สำเร็จ", e)
+                Log.w("FishingDetector", "ยกเลิก callback ไม่สำเร็จ", e)
+            }
+            if (stopProjection) {
+                try {
+                    currentProjection.stop()
+                } catch (e: Exception) {
+                    Log.w("FishingDetector", "หยุด MediaProjection ไม่สำเร็จ", e)
+                }
             }
         }
     }
