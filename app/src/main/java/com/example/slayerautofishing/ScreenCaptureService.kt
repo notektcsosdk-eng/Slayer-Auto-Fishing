@@ -278,6 +278,16 @@ class ScreenCaptureService : Service() {
         val ringScreenWidth = prefs.getInt("ring_screen_width", 0)
         val ringScreenHeight = prefs.getInt("ring_screen_height", 0)
 
+        val roiEnabled = prefs.getBoolean("roi_enabled", false)
+        val roiScreenWidth = prefs.getInt("roi_screen_width", 0)
+        val roiScreenHeight = prefs.getInt("roi_screen_height", 0)
+        val roiLeft = prefs.getFloat("roi_left", 0f)
+        val roiTop = prefs.getFloat("roi_top", 0f)
+        val roiRight = prefs.getFloat("roi_right", image.width.toFloat())
+        val roiBottom = prefs.getFloat("roi_bottom", image.height.toFloat())
+        val roiScaleX = if (roiScreenWidth > 0) roiScreenWidth.toFloat() / image.width else 1f
+        val roiScaleY = if (roiScreenHeight > 0) roiScreenHeight.toFloat() / image.height else 1f
+
         val ringCenterX = prefs.getFloat("ring_center_x", 0f)
         val ringCenterY = prefs.getFloat("ring_center_y", 0f)
         val ringInner = prefs.getFloat("ring_inner_radius", 0f)
@@ -320,6 +330,15 @@ class ScreenCaptureService : Service() {
 
                 val index = y * rowStride + x * pixelStride
                 if (index + 2 >= buffer.limit()) continue
+
+                // Apply the saved screen-coordinate ROI before color/motion analysis.
+                if (roiEnabled && roiScreenWidth > 0 && roiScreenHeight > 0) {
+                    val roiX = x * roiScaleX
+                    val roiY = y * roiScaleY
+                    if (roiX < roiLeft || roiX > roiRight ||
+                        roiY < roiTop || roiY > roiBottom
+                    ) continue
+                }
 
                 val red = buffer.get(index).toInt() and 0xFF
                 val green = buffer.get(index + 1).toInt() and 0xFF
