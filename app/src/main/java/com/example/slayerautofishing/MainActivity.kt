@@ -91,56 +91,56 @@ class MainActivity : Activity() {
                 val roiBrightness = prefs.getFloat("roi_brightness_average", 0f)
                 val frameAge = if (frameTime > 0L) ((System.currentTimeMillis() - frameTime) / 1000L).coerceAtLeast(0L) else -1L
                 val captureDiagnostics =
-                    "สถานะจับภาพ: $captureState\\n" +
-                    "เฟรมที่รับได้: $frameCount | เฟรม null: $nullFrameCount\\n" +
-                    "ขนาดเฟรมล่าสุด: ${frameWidth}x${frameHeight}\\n" +
-                    "เฟรมล่าสุด: ${if (frameAge >= 0L) "$frameAge วินาทีที่แล้ว" else "ยังไม่มี"}\\n" +
-                    "ROI: ${if (roiBlack) "ดำสนิท/ไม่มีสี" else "มีสีจริง"} | จุดที่อ่าน: $roiSamples | จุดไม่ดำ: $roiNonBlack\\n" +
-                    "ความสว่างเฉลี่ย ROI: ${"%.1f".format(roiBrightness)}\\n\\n"
+                    "สถานะจับภาพ: $captureState\n" +
+                    "เฟรมที่รับได้: $frameCount | เฟรม null: $nullFrameCount\n" +
+                    "ขนาดเฟรมล่าสุด: ${frameWidth}x${frameHeight}\n" +
+                    "เฟรมล่าสุด: ${if (frameAge >= 0L) "$frameAge วินาทีที่แล้ว" else "ยังไม่มี"}\n" +
+                    "ROI: ${if (roiBlack) "ดำสนิท/ไม่มีสี" else "มีสีจริง"} | จุดที่อ่าน: $roiSamples | จุดไม่ดำ: $roiNonBlack\n" +
+                    "ความสว่างเฉลี่ย ROI: ${"%.1f".format(roiBrightness)}\n\n"
 
                 detectionStatus.text = when (selectedPanel) {
                     "ring" ->
-                        "รายละเอียดวงแหวน\\n\\n" +
-                        "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}\\n" +
-                        "ตำแหน่ง X: ${blueX.toInt()}  Y: ${blueY.toInt()}\\n" +
-                        "รัศมี: ${blueRadius.toInt()} px\\n" +
-                        "ความเร็ว X/Y: ${blueVelocityX.toInt()} / ${blueVelocityY.toInt()} px/s\\n" +
-                        "ความเร็วรวม: ${blueSpeed.toInt()} px/s\\n\\n" +
-                        "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}\\n" +
-                        "ตำแหน่ง X: ${yellowX.toInt()}  Y: ${yellowY.toInt()}\\n" +
-                        "รัศมี: ${yellowRadius.toInt()} px\\n" +
-                        "ความเร็ว X/Y: ${yellowVelocityX.toInt()} / ${yellowVelocityY.toInt()} px/s\\n" +
-                        "ความเร็วรวม: ${yellowSpeed.toInt()} px/s\\n" +
-                        "ความเร็วการขยายวง: ${yellowRadiusSpeed.toInt()} px/s\\n" +
-                        "ตำแหน่งคาดการณ์: X ${yellowPredictedX.toInt()}  Y ${yellowPredictedY.toInt()}\\n" +
-                        "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\\n\\n" +
-                        "========== การเทียบวงกลม ==========\\n" +
-                        "ระยะเป้าหมายจากจุดศูนย์กลาง: ${if (edgeValid) "${blueInnerRadius.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
-                        "รัศมีวงเหลือง: ${if (edgeValid) "${yellowOuterRadius.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
-                        "ช่องว่างถึงเป้าหมาย (บวก=เหลืองยังไม่ถึง): ${if (edgeValid) "${edgeGap.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
-                        "ส่วนต่างระยะเป้าหมายกับรัศมีเหลือง: ${if (edgeValid) "${radiusDifference.toInt()} px" else "ยังวัดไม่ได้"}\\n" +
-                        "คะแนนจัดแนว: ${if (edgeValid) "$edgeConfidence/100" else "ยังวัดไม่ได้"}\\n" +
+                        "รายละเอียดวงแหวน\n\n" +
+                        "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}\n" +
+                        "ตำแหน่ง X: ${blueX.toInt()}  Y: ${blueY.toInt()}\n" +
+                        "รัศมี: ${blueRadius.toInt()} px\n" +
+                        "ความเร็ว X/Y: ${blueVelocityX.toInt()} / ${blueVelocityY.toInt()} px/s\n" +
+                        "ความเร็วรวม: ${blueSpeed.toInt()} px/s\n\n" +
+                        "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}\n" +
+                        "ตำแหน่ง X: ${yellowX.toInt()}  Y: ${yellowY.toInt()}\n" +
+                        "รัศมี: ${yellowRadius.toInt()} px\n" +
+                        "ความเร็ว X/Y: ${yellowVelocityX.toInt()} / ${yellowVelocityY.toInt()} px/s\n" +
+                        "ความเร็วรวม: ${yellowSpeed.toInt()} px/s\n" +
+                        "ความเร็วการขยายวง: ${yellowRadiusSpeed.toInt()} px/s\n" +
+                        "ตำแหน่งคาดการณ์: X ${yellowPredictedX.toInt()}  Y ${yellowPredictedY.toInt()}\n" +
+                        "รัศมีคาดการณ์: ${yellowPredictedRadius.toInt()} px\n\n" +
+                        "========== การเทียบวงกลม ==========\n" +
+                        "ระยะเป้าหมายจากจุดศูนย์กลาง: ${if (edgeValid) "${blueInnerRadius.toInt()} px" else "ยังวัดไม่ได้"}\n" +
+                        "รัศมีวงเหลือง: ${if (edgeValid) "${yellowOuterRadius.toInt()} px" else "ยังวัดไม่ได้"}\n" +
+                        "ช่องว่างถึงเป้าหมาย (บวก=เหลืองยังไม่ถึง): ${if (edgeValid) "${edgeGap.toInt()} px" else "ยังวัดไม่ได้"}\n" +
+                        "ส่วนต่างระยะเป้าหมายกับรัศมีเหลือง: ${if (edgeValid) "${radiusDifference.toInt()} px" else "ยังวัดไม่ได้"}\n" +
+                        "คะแนนจัดแนว: ${if (edgeValid) "$edgeConfidence/100" else "ยังวัดไม่ได้"}\n" +
                         "สถานะ: ${if (!edgeValid) "ยังวัดขอบวงเหลืองไม่ชัด" else if (circlesCentered) "ขอบวงเหลืองถึงเป้าหมายแล้ว" else if (edgeGap > 0f) "วงเหลืองยังขยายไม่ถึงเป้าหมาย" else "วงเหลืองเลยเป้าหมายแล้ว"}"
 
                     "motion" ->
-                        "การตรวจจับการเคลื่อนไหว\\n\\n" +
-                        "จุดที่เปลี่ยนแปลงทั้งหมดในวง: $motionCount\\n" +
-                        "จุดเคลื่อนไหวใกล้วงเหลือง: $motionTargetCount\\n" +
-                        "พบกลุ่มเคลื่อนไหวของวงเหลือง: ${if (motionFound) "พบ" else "ไม่พบ"}\\n" +
-                        "ตำแหน่งกลุ่ม: X ${motionX.toInt()}  Y ${motionY.toInt()}\\n" +
-                        "ขนาดกลุ่มโดยประมาณ: ${motionRadius.toInt()} px\\n\\n" +
+                        "การตรวจจับการเคลื่อนไหว\n\n" +
+                        "จุดที่เปลี่ยนแปลงทั้งหมดในวง: $motionCount\n" +
+                        "จุดเคลื่อนไหวใกล้วงเหลือง: $motionTargetCount\n" +
+                        "พบกลุ่มเคลื่อนไหวของวงเหลือง: ${if (motionFound) "พบ" else "ไม่พบ"}\n" +
+                        "ตำแหน่งกลุ่ม: X ${motionX.toInt()}  Y ${motionY.toInt()}\n" +
+                        "ขนาดกลุ่มโดยประมาณ: ${motionRadius.toInt()} px\n\n" +
                         "ข้อมูลนี้เป็นผลทดลอง ยังไม่ใช้สั่งกดอัตโนมัติ"
 
                     else ->
                         captureDiagnostics +
-                        "ภาพรวมการตรวจจับ\\n\\n" +
-                        "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}  |  จุดในเขต: $blueCount | ทั้งจอ: $blueScreenCount\\n" +
-                        "ตำแหน่ง: X ${blueX.toInt()}  Y ${blueY.toInt()}  |  รัศมี: ${blueRadius.toInt()} px\\n\\n" +
-                        "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}  |  จุดในเขต: $yellowCount | ทั้งจอ: $yellowScreenCount\\n" +
-                        "ตำแหน่ง: X ${yellowX.toInt()}  Y ${yellowY.toInt()}  |  รัศมี: ${yellowRadius.toInt()} px\\n\\n" +
-                        "การเคลื่อนไหวใกล้วงเหลือง: ${if (motionFound) "พบ" else "ยังไม่พบ"}\\n" +
-                        "ตำแหน่งแตะควบคุม: ${if (autoTouchValid) "X ${autoTouchX.toInt()} Y ${autoTouchY.toInt()} (กลางวงขอบเขต)" else "ยังไม่มีวงขอบเขต"}\\n" +
-                        "สถานะระบบกดอัตโนมัติ: ปิดอยู่\\n\\n" +
+                        "ภาพรวมการตรวจจับ\n\n" +
+                        "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}  |  จุดในเขต: $blueCount | ทั้งจอ: $blueScreenCount\n" +
+                        "ตำแหน่ง: X ${blueX.toInt()}  Y ${blueY.toInt()}  |  รัศมี: ${blueRadius.toInt()} px\n\n" +
+                        "🟡 วงกลมสีเหลือง: ${if (yellowFound) "พบ" else "ไม่พบ"}  |  จุดในเขต: $yellowCount | ทั้งจอ: $yellowScreenCount\n" +
+                        "ตำแหน่ง: X ${yellowX.toInt()}  Y ${yellowY.toInt()}  |  รัศมี: ${yellowRadius.toInt()} px\n\n" +
+                        "การเคลื่อนไหวใกล้วงเหลือง: ${if (motionFound) "พบ" else "ยังไม่พบ"}\n" +
+                        "ตำแหน่งแตะควบคุม: ${if (autoTouchValid) "X ${autoTouchX.toInt()} Y ${autoTouchY.toInt()} (กลางวงขอบเขต)" else "ยังไม่มีวงขอบเขต"}\n" +
+                        "สถานะระบบกดอัตโนมัติ: ปิดอยู่\n\n" +
                         "เลือกหัวข้อด้านบนเพื่อดูข้อมูลละเอียด"
                 }
             }
@@ -314,12 +314,13 @@ class MainActivity : Activity() {
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ).orEmpty()
 
-        return enabledServices.split(':').any {
-            it.equals(
-                component.flattenToString(),
-                ignoreCase = true
-            )
+        val expectedLong = component.flattenToString()
+        val expectedShort = component.flattenToShortString()
+        val settingEnabled = enabledServices.split(':').any { entry ->
+            entry.trim().equals(expectedLong, ignoreCase = true) ||
+                entry.trim().equals(expectedShort, ignoreCase = true)
         }
+        return settingEnabled || FishingAccessibilityService.instance != null
     }
 
     private fun updateAutoStatus() {
@@ -346,7 +347,11 @@ class MainActivity : Activity() {
         if (!isAccessibilityEnabled() ||
             FishingAccessibilityService.instance == null
         ) {
-            autoStatus.text = "ยังเริ่มไม่ได้: กรุณาเปิดสิทธิ์การช่วยเหลือพิเศษก่อน"
+            autoStatus.text = if (isAccessibilityEnabled()) {
+                "สิทธิ์เปิดแล้ว แต่บริการยังไม่เชื่อมต่อ กรุณารอสักครู่แล้วลองใหม่"
+            } else {
+                "ยังเริ่มไม่ได้: กรุณาเปิดสิทธิ์การช่วยเหลือพิเศษก่อน"
+            }
             return
         }
 
@@ -435,10 +440,12 @@ class MainActivity : Activity() {
     }
 
     private fun updateStatus() {
-        status.text = if (isAccessibilityEnabled()) {
-            "สถานะ: เปิดสิทธิ์การช่วยเหลือพิเศษแล้ว"
-        } else {
-            "สถานะ: ยังไม่ได้เปิดสิทธิ์การช่วยเหลือพิเศษ"
+        val settingEnabled = isAccessibilityEnabled()
+        val serviceConnected = FishingAccessibilityService.instance != null
+        status.text = when {
+            serviceConnected -> "สถานะ: เปิดสิทธิ์และเชื่อมต่อบริการแล้ว"
+            settingEnabled -> "สถานะ: เปิดสิทธิ์แล้ว กำลังรอ AccessibilityService เชื่อมต่อ"
+            else -> "สถานะ: ยังไม่ได้เปิดสิทธิ์การช่วยเหลือพิเศษ"
         }
     }
 }
