@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Remote Controller</string>
+    <string name="accessibility_description">Allows user-approved remote touch gestures after the service is enabled.</string>
+</resources>
