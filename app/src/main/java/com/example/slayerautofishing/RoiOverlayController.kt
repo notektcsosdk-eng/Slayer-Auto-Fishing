@@ -50,10 +50,10 @@ internal class RoiOverlayController(
 
         val hasSaved = prefs.getBoolean("roi_enabled", false)
         bounds.set(
-            if (hasSaved) prefs.getFloat("roi_left", width * 0.1f) else width * 0.1f,
-            if (hasSaved) prefs.getFloat("roi_top", height * 0.1f) else height * 0.1f,
-            if (hasSaved) prefs.getFloat("roi_right", width * 0.9f) else width * 0.9f,
-            if (hasSaved) prefs.getFloat("roi_bottom", height * 0.9f) else height * 0.9f
+            if (hasSaved) prefs.getFloat("roi_left", width * 0.05f) else width * 0.05f,
+            if (hasSaved) prefs.getFloat("roi_top", height * 0.05f) else height * 0.05f,
+            if (hasSaved) prefs.getFloat("roi_right", width * 0.95f) else width * 0.95f,
+            if (hasSaved) prefs.getFloat("roi_bottom", height * 0.95f) else height * 0.95f
         )
         clampBounds()
 
