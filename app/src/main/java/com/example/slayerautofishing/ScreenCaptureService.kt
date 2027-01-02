@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -334,6 +335,16 @@ class ScreenCaptureService : Service() {
         var roiNonBlackCount = 0
         var roiBrightnessTotal = 0L
         var roiBrightnessMax = 0
+        val hsv = FloatArray(3)
+
+        val blueScanInner = if (ringReady) {
+            (ringInner - maxOf(24f, ringInner * 0.30f)).coerceAtLeast(0f)
+        } else 0f
+        val blueScanOuter = if (ringReady) {
+            ringOuter + maxOf(24f, ringOuter * 0.18f)
+        } else 0f
+        val blueScanInnerSquared = blueScanInner * blueScanInner
+        val blueScanOuterSquared = blueScanOuter * blueScanOuter
 
         for (gy in 0 until gridHeight) {
             val y = gy * step
@@ -363,8 +374,16 @@ class ScreenCaptureService : Service() {
                 if (brightness > roiBrightnessMax) roiBrightnessMax = brightness
                 if (red > 8 || green > 8 || blue > 8) roiNonBlackCount++
 
-                // นับสีจากทั้งหน้าจอเพื่อแยกว่าไม่พบสีจริง หรือสีอยู่นอกเขตวง
-                val isBlue = red > 100 && green > 180 && blue > 200 && green > red * 1.25 && blue > green * 0.96
+                // HSV รองรับทั้งสีฟ้าอมเขียวและฟ้าสดที่เกิดจากแสง/การบีบอัดภาพ
+                Color.RGBToHSV(red, green, blue, hsv)
+                val hue = hsv[0]
+                val saturation = hsv[1]
+                val value = hsv[2]
+                val isBlue = hue in 155f..252f &&
+                    saturation >= 0.22f &&
+                    value >= 0.28f &&
+                    blue >= red * 1.05f &&
+                    green >= red * 1.04f
                 val isYellow = red > 150 && green > 110 && blue < 130 && red > blue * 1.4
                 if (isBlue) blueScreenCount++
                 if (isYellow) {
@@ -381,10 +400,14 @@ class ScreenCaptureService : Service() {
                 val dy = screenY - ringCenterY
                 val distanceSquared = dx * dx + dy * dy
 
-                // เขตใช้งานระหว่างวงในและวงนอก
+                // วงสีเหลืองยังใช้เขตเดิม ส่วนวงสีฟ้าขยายขอบสแกนเล็กน้อย
+                // เพื่อรองรับเส้นวงจริงที่หนา/เบลอและความคลาดเคลื่อนของ ROI
                 val inDetectionZone =
                     distanceSquared >= innerSquared &&
                     distanceSquared <= outerSquared
+                val inBlueDetectionZone =
+                    distanceSquared >= blueScanInnerSquared &&
+                    distanceSquared <= blueScanOuterSquared
 
                 // เปรียบเทียบความสว่างกับเฟรมก่อนหน้า เฉพาะในเขตวงแหวน
                 val luma = (red * 30 + green * 59 + blue * 11) / 100
@@ -397,12 +420,12 @@ class ScreenCaptureService : Service() {
                 }
                 previousLuma[position] = luma.toByte()
 
-                if (!inDetectionZone) continue
-
-                if (isBlue) {
+                if (isBlue && inBlueDetectionZone) {
                     blueMask[position] = true
                     blueCount++
                 }
+
+                if (!inDetectionZone) continue
 
                 if (isYellow) {
                     yellowMask[position] = true
