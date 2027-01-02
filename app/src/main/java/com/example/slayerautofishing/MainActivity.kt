@@ -79,6 +79,24 @@ class MainActivity : Activity() {
                 val autoTouchX = prefs.getFloat("auto_touch_x", 0f)
                 val autoTouchY = prefs.getFloat("auto_touch_y", 0f)
                 val autoTouchValid = prefs.getBoolean("auto_touch_point_valid", false)
+                val captureState = prefs.getString("capture_state", "ยังไม่เริ่มจับภาพ") ?: "ยังไม่เริ่มจับภาพ"
+                val frameCount = prefs.getLong("frame_count", 0L)
+                val nullFrameCount = prefs.getLong("frame_null_count", 0L)
+                val frameTime = prefs.getLong("frame_last_timestamp", 0L)
+                val frameWidth = prefs.getInt("frame_last_width", 0)
+                val frameHeight = prefs.getInt("frame_last_height", 0)
+                val roiSamples = prefs.getInt("roi_sample_count", 0)
+                val roiNonBlack = prefs.getInt("roi_non_black_count", 0)
+                val roiBlack = prefs.getBoolean("roi_is_black", true)
+                val roiBrightness = prefs.getFloat("roi_brightness_average", 0f)
+                val frameAge = if (frameTime > 0L) ((System.currentTimeMillis() - frameTime) / 1000L).coerceAtLeast(0L) else -1L
+                val captureDiagnostics =
+                    "สถานะจับภาพ: $captureState\\n" +
+                    "เฟรมที่รับได้: $frameCount | เฟรม null: $nullFrameCount\\n" +
+                    "ขนาดเฟรมล่าสุด: ${frameWidth}x${frameHeight}\\n" +
+                    "เฟรมล่าสุด: ${if (frameAge >= 0L) "$frameAge วินาทีที่แล้ว" else "ยังไม่มี"}\\n" +
+                    "ROI: ${if (roiBlack) "ดำสนิท/ไม่มีสี" else "มีสีจริง"} | จุดที่อ่าน: $roiSamples | จุดไม่ดำ: $roiNonBlack\\n" +
+                    "ความสว่างเฉลี่ย ROI: ${"%.1f".format(roiBrightness)}\\n\\n"
 
                 detectionStatus.text = when (selectedPanel) {
                     "ring" ->
@@ -114,6 +132,7 @@ class MainActivity : Activity() {
                         "ข้อมูลนี้เป็นผลทดลอง ยังไม่ใช้สั่งกดอัตโนมัติ"
 
                     else ->
+                        captureDiagnostics +
                         "ภาพรวมการตรวจจับ\\n\\n" +
                         "🔵 วงกลมสีฟ้า: ${if (blueFound) "พบ" else "ไม่พบ"}  |  จุดในเขต: $blueCount | ทั้งจอ: $blueScreenCount\\n" +
                         "ตำแหน่ง: X ${blueX.toInt()}  Y ${blueY.toInt()}  |  รัศมี: ${blueRadius.toInt()} px\\n\\n" +
