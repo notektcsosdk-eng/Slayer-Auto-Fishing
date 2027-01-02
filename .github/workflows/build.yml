@@ -29,6 +29,7 @@ jobs:
         run: gradle testDebugUnitTest --stacktrace
 
       - name: Build APK
+        id: build_apk
         run: gradle assembleDebug --stacktrace
 
       - name: Boot Android emulator and smoke-test app
@@ -57,7 +58,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload APK
-        if: success()
+        if: always() && steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: Slayer-Auto-Fishing-APK
