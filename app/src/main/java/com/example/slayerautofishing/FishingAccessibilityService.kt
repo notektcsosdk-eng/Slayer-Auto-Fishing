@@ -81,9 +81,11 @@ class FishingAccessibilityService : AccessibilityService() {
                 ) {
                     gesturePending = false
 
-                    if (releaseRequested) {
+                    if (releaseRequested || !isHolding) {
                         releaseRequested = false
                         releaseStroke()
+                    } else {
+                        continueHoldingStroke()
                     }
                 }
 
@@ -104,6 +106,46 @@ class FishingAccessibilityService : AccessibilityService() {
         } else {
             resetState()
             return false
+        }
+    }
+
+    // ต่อช่วงกดค้างทีละ 100 ms เพื่อไม่ให้ Stroke เดิมหมดอายุระหว่างถือ
+    private fun continueHoldingStroke() {
+        val previous = currentStroke ?: run {
+            resetState()
+            return
+        }
+        val path = Path().apply { moveTo(touchX, touchY) }
+        val continued = try {
+            previous.continueStroke(path, 0, 100, true)
+        } catch (_: Exception) {
+            resetState()
+            return
+        }
+        gesturePending = true
+        val accepted = dispatchGesture(
+            GestureDescription.Builder().addStroke(continued).build(),
+            object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    gesturePending = false
+                    if (releaseRequested || !isHolding) {
+                        releaseRequested = false
+                        releaseStroke()
+                    } else {
+                        continueHoldingStroke()
+                    }
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    resetState()
+                }
+            },
+            null
+        )
+        if (accepted) {
+            currentStroke = continued
+        } else {
+            resetState()
         }
     }
 
